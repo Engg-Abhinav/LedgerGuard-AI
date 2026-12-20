@@ -7,7 +7,7 @@
 - [x] **Phase 0:** Workspace Bootstrap, AI Context Setup & Environment Verification
 - [x] **Phase 1:** Synthetic Data & Policy Knowledge Base (`data/policies/*.md`, `data/sample_statements/*.csv`)
 - [x] **Phase 2:** Contracts, LLM Failover & Deterministic Parser (`src/config.py`, `src/schemas.py`, `src/llm_client.py`, `src/parser.py`)
-- [ ] **Phase 3:** RAG Policy Retriever & SQLite Long-Term Memory (`src/rag.py`, `src/memory.py`)
+- [x] **Phase 3:** RAG Policy Retriever & SQLite Long-Term Memory (`src/rag.py`, `src/memory.py`)
 - [ ] **Phase 4:** LangGraph Orchestrator + HITL `interrupt()` (`src/graph.py`)
 - [ ] **Phase 5:** LangSmith Observability & Offline Eval Suite (`evals/test_cases.json`, `evals/run_eval.py`)
 - [ ] **Phase 6:** 3-Step Streamlit Wizard & Deployment (`app.py`, `requirements.txt`, Streamlit Community Cloud)
@@ -153,3 +153,50 @@ I built the 4 core Phase 2 modules in `src/`, cleaned up the Gemini sampling war
 
 ### Exact Next Step
 Start **Phase 3 — RAG Policy Retriever & SQLite Long-Term Memory**: implement `src/rag.py` (chunk `data/policies/*.md` with `chunk_size=500, overlap=80`, embed with `gemini-embedding-2-preview` at 768 dims, cache local FAISS index, expose `retrieve_policy_clauses(query, k=3)`) and `src/memory.py` (`recurring_baselines` SQLite table, `detect_memory_anomalies`, `update_baselines`), then verify Month 1 -> Month 2 catches the ₹499 -> ₹625 Cloud Storage hike.
+
+---
+
+## [Step 03 — RAG Policy Retriever & SQLite Long-Term Memory]
+
+- **Date:** 2026-12-21
+- **Status:** PASS — Ready for Phase 4
+
+### What Was Done
+I implemented both Phase 3 modules in `src/` with zero LLM calls in memory detection and live Gemini Embedding 2 indexing for policy RAG:
+
+- **`src/rag.py` (138 total lines / 118 non-blank):**
+  - Splits `data/policies/*.md` by `## ` section headings first so every chunk preserves exact `source`, `section`, and `clause_id` metadata, then applies `RecursiveCharacterTextSplitter(chunk_size=500, chunk_overlap=80)` and keeps the owning section header inside every chunk.
+  - Embeds with `GoogleGenerativeAIEmbeddings(model="gemini-embedding-2-preview", output_dimensionality=768)` and caches the FAISS index + SHA-256 `manifest.json` in `FAISS_INDEX_DIR` (`.data/faiss_index/`).
+  - Supports both in-process (`memory_cache`) and cross-process (`disk_cache`, `allow_dangerous_deserialization=True`) cache hits without rebuilding.
+  - Exposes `build_or_load_vectorstore()`, `retrieve_policy_hits(query, k=3)` (structured dicts with `score`), and `retrieve_policy_clauses(query, k=3)` (prompt-ready formatted clauses).
+- **`src/memory.py` (180 total lines / 160 non-blank):**
+  - Initializes SQLite table `recurring_baselines(user_id, merchant, avg_amount, last_seen_date, occurrence_count)` in `MEMORY_DB_PATH` (`.data/memory.db`) with optional `db_path` override.
+  - Implements strictly read-only `detect_memory_anomalies()` flagging `price_hike` (`> 10.0%` vs. prior average) and `zombie_charge` (`>= 60` day gap).
+  - Implements `update_baselines()` (excludes fee-keyword rows so one-off penalties don't pollute baselines, updates running average), `get_baselines()`, and `reset_user_memory()`.
+
+### Verification Commands & Results
+1. **SQLite Long-Term Memory Check (`.venv\Scripts\python.exe -`) — PASS**
+   - `Month 1 upserted=16, stored_rows=16`
+   - `Month 2 memory anomalies: 1`
+     - `MEM-001 | TXN2026110501 | CLOUDSTORAGE | price_hike | prior=499.0 -> 625.0 (+25.25%)` (0 false positives on all other rows)
+   - `Read-only check: PASS` (DB unchanged after `detect_memory_anomalies`)
+   - `Synthetic zombie test: 1 flag(s)` — `MEM-001 | TXN2026122401 | NETFLIX | zombie_charge` (75-day gap)
+   - `Reset cleanup: deleted=16, remaining=0`
+2. **Live FAISS RAG Build & Retrieval Check (`gemini-embedding-2-preview`, 768d) — PASS**
+   - `Load mode: rebuilt | Index dir: .data\faiss_index | Index dim: 768 | vectors: 21`
+   - Query 1 (`'minimum balance penalty waiver 590'`): top hits `BFS-1.1` (`0.4519`), `BFS-1.1` (`0.5059`), `BFS-1.5` (`0.672`)
+   - Query 2 (`'card forex markup fee 3.5% DCC'`): top hits `FX-2.1` (`0.441`), `FX-2.1` (`0.4495`), `FX-2.1` (`0.4647`)
+   - Query 3 (`'duplicate charge same merchant 24 hours auto reversal'`): top hits `BFS-1.2` (`0.3327`), `RBI-3.2` (`0.4677`), `RBI-3.2` (`0.4792`)
+   - In-process cache reuse verified (`load_mode=memory_cache`).
+3. **Fresh-Process Disk Cache Reload Check — PASS**
+   - `Fresh process load_mode: disk_cache | Top hit: bank_fee_schedule.md | BFS-1.1 | score=0.4519`
+4. **Line Counts & Git Ignore Check — PASS**
+   - `src/*.py`: `config.py` (46), `llm_client.py` (102), `memory.py` (180), `parser.py` (168), `rag.py` (138), `schemas.py` (80), `__init__.py` (0) — **TOTAL: 714 total lines (599 non-blank)**.
+   - `.gitignore` verified ignoring `.env`, `.data/`, `.data/memory.db`, and `.data/faiss_index/`.
+
+### Issues, Deviations & Decisions
+- **Clean line-count note:** `src/rag.py` (138 total / 118 non-blank) and `src/memory.py` (180 total / 160 non-blank) are clean and readable with docstrings, type annotations, and SHA-256 manifest caching so stale FAISS indexes are automatically rebuilt if policy Markdown changes. Total `src/` is 599 non-blank lines (714 total).
+- **No Phase 4 files created yet:** `src/graph.py` is strictly deferred to Phase 4.
+
+### Exact Next Step
+Start **Phase 4 — LangGraph Orchestrator + HITL `interrupt()`**: build `src/graph.py` wiring the 5-node workflow (`parse_and_detect -> compare_long_term_memory -> rag_policy_audit -> human_approval_gate -> draft_and_persist`) with `max_retries=1` RAG rewrite loop, `SqliteSaver` checkpoints, pure `human_approval_gate` before `interrupt()`, and verify the 2-step pause + `Command(resume=...)` CLI test.

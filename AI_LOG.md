@@ -6,7 +6,7 @@
 
 - [x] **Phase 0:** Workspace Bootstrap, AI Context Setup & Environment Verification
 - [x] **Phase 1:** Synthetic Data & Policy Knowledge Base (`data/policies/*.md`, `data/sample_statements/*.csv`)
-- [ ] **Phase 2:** Contracts, LLM Failover & Deterministic Parser (`src/config.py`, `src/schemas.py`, `src/llm_client.py`, `src/parser.py`)
+- [x] **Phase 2:** Contracts, LLM Failover & Deterministic Parser (`src/config.py`, `src/schemas.py`, `src/llm_client.py`, `src/parser.py`)
 - [ ] **Phase 3:** RAG Policy Retriever & SQLite Long-Term Memory (`src/rag.py`, `src/memory.py`)
 - [ ] **Phase 4:** LangGraph Orchestrator + HITL `interrupt()` (`src/graph.py`)
 - [ ] **Phase 5:** LangSmith Observability & Offline Eval Suite (`evals/test_cases.json`, `evals/run_eval.py`)
@@ -109,3 +109,47 @@ Ran a Python validation script inside `.venv\Scripts\python.exe -` verifying pol
 
 ### Exact Next Step
 Start **Phase 2 — Contracts, LLM Failover & Deterministic Parser**: implement `src/config.py`, `src/schemas.py`, `src/llm_client.py`, and `src/parser.py`, then run `python -m src.parser` against `data/sample_statements/month_2_anomalies.csv` to verify 100% deterministic detection of duplicates and bank fees before invoking any LLM.
+
+---
+
+## [Step 02 — Contracts, LLM Failover & Deterministic Parser]
+
+- **Date:** 2026-12-21
+- **Status:** PASS — Ready for Phase 3
+
+### What Was Done
+I built the 4 core Phase 2 modules in `src/`, cleaned up the Gemini sampling warning, and verified both deterministic parsing and live primary/failover LLM connectivity:
+
+- **`src/config.py` (46 total lines / 36 non-blank):** Dual secret loader (`load_secrets()` via `python-dotenv` + safe `streamlit.secrets` fallback), OS-safe paths (`STORAGE_DIR`, `MEMORY_DB_PATH`, `CHECKPOINTS_DB_PATH`, `FAISS_INDEX_DIR`), and model constants (`PRIMARY_MODEL="gemini-3.8-flash"`, `FALLBACK_MODEL="openai/gpt-oss-120b"`, `EMBEDDING_MODEL="gemini-embedding-2-preview"`).
+- **`src/schemas.py` (80 total lines / 59 non-blank):** Strict Pydantic v2 contracts (`Transaction`, `FlaggedItem`, `PolicyVerdict`, `DisputeDraft` with `extra="forbid"`) and JSON-serializable `AuditState(TypedDict, total=False)`.
+- **`src/llm_client.py` (102 total lines / 83 non-blank):** `get_structured_llm(schema, telemetry)` wrapping `ChatGoogleGenerativeAI(model=PRIMARY_MODEL)` (without `temperature=0` to avoid fixed-default warning) and `ChatGroq(model=FALLBACK_MODEL, temperature=0)` fallback with automatic failover on `429`/`503`/`404`/`RESOURCE_EXHAUSTED`/`quota`/`rate_limit`, `[ALERT][LLM FAILOVER]` warning + print, and structured telemetry updates.
+- **`src/parser.py` (168 total lines / 143 non-blank):** Pure deterministic Pandas parser (`normalize_merchant`, `parse_and_detect_statement`, CLI `__main__`) detecting 48-hour duplicate `DEBIT` charges and bank fee keywords.
+
+### Verification Commands & Results
+1. **Deterministic parser on `month_2_anomalies.csv` (`.venv\Scripts\python.exe -m src.parser`) — PASS**
+   - Flagged **exactly 3 items**, subtotal **INR 1,747.50**:
+     - `FLAG-001 | TXN2026110901 | 2026-11-09 | duplicate_charge | INR 845.00`
+     - `FLAG-002 | TXN2026111401 | 2026-11-14 | bank_fee | INR 590.00`
+     - `FLAG-003 | TXN2026111801 | 2026-11-18 | bank_fee | INR 312.50`
+2. **Deterministic parser on `month_1_baseline.csv` — PASS**
+   - Flagged **0 items** (`INR 0.00`, zero false positives).
+3. **`.env` key format check (no values printed) — PASS**
+   - `GOOGLE_API_KEY: present=True, len=53, looks_placeholder=False, has_whitespace=False`
+   - `GROQ_API_KEY: present=True, len=56, looks_placeholder=False, has_whitespace=False`
+   - `LANGSMITH_API_KEY: present=True, len=51, looks_placeholder=False, has_whitespace=False`
+4. **Live Check 3A (Simulated `429 RESOURCE_EXHAUSTED` -> Live Groq `openai/gpt-oss-120b`) — PASS**
+   - Printed `[ALERT][LLM FAILOVER] Gemini (gemini-3.8-flash) unavailable/quota hit (429 RESOURCE_EXHAUSTED: simulated Gemini quota exhaustion). Automatically switched to Groq (openai/gpt-oss-120b).`
+   - Returned `SmokeReply(ok=True, summary='Groq failover verified')`
+   - `telemetry["active_provider"] == "groq"`, `failover_triggered == True`, `failover_notice` populated, 1 `failover_events` entry.
+5. **Live Check 3B (Unmocked Live Gemini `gemini-3.8-flash`) — PASS**
+   - Returned `SmokeReply(ok=True, summary='Live primary connectivity verified')`
+   - `telemetry["active_provider"] == "gemini"`, `failover_triggered == False`
+   - `Temperature warnings caught: 0`
+
+### Issues, Deviations & Decisions
+- **Gemini `temperature` cleanup:** Removed `temperature=0` from `ChatGoogleGenerativeAI(model=PRIMARY_MODEL)` (kept on `ChatGroq(model=FALLBACK_MODEL, temperature=0)`), eliminating the `UserWarning` cleanly.
+- **Line count note:** Current `src/*.py` totals 396 total lines (321 non-blank) including docstrings, strict validation, and CLI reporting; Phases 3–4 will stay tight and concise.
+- **LangSmith `403 Forbidden` heads-up (for Phase 5):** During live LLM checks, LangSmith's background ingest thread logged `403 Client Error: Forbidden` for `https://api.smith.langchain.com/runs/multipart`. LLM execution itself was completely unaffected (exit code 0), but check `LANGSMITH_ENDPOINT` (e.g., US vs. EU region) and `LANGSMITH_API_KEY` permissions before Phase 5 tracing/evals.
+
+### Exact Next Step
+Start **Phase 3 — RAG Policy Retriever & SQLite Long-Term Memory**: implement `src/rag.py` (chunk `data/policies/*.md` with `chunk_size=500, overlap=80`, embed with `gemini-embedding-2-preview` at 768 dims, cache local FAISS index, expose `retrieve_policy_clauses(query, k=3)`) and `src/memory.py` (`recurring_baselines` SQLite table, `detect_memory_anomalies`, `update_baselines`), then verify Month 1 -> Month 2 catches the ₹499 -> ₹625 Cloud Storage hike.

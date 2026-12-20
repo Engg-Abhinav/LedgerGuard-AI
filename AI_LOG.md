@@ -5,7 +5,7 @@
 ## Build Phase Checklist
 
 - [x] **Phase 0:** Workspace Bootstrap, AI Context Setup & Environment Verification
-- [ ] **Phase 1:** Synthetic Data & Policy Knowledge Base (`data/policies/*.md`, `data/sample_statements/*.csv`)
+- [x] **Phase 1:** Synthetic Data & Policy Knowledge Base (`data/policies/*.md`, `data/sample_statements/*.csv`)
 - [ ] **Phase 2:** Contracts, LLM Failover & Deterministic Parser (`src/config.py`, `src/schemas.py`, `src/llm_client.py`, `src/parser.py`)
 - [ ] **Phase 3:** RAG Policy Retriever & SQLite Long-Term Memory (`src/rag.py`, `src/memory.py`)
 - [ ] **Phase 4:** LangGraph Orchestrator + HITL `interrupt()` (`src/graph.py`)
@@ -62,3 +62,50 @@ I synced on the workspace blueprint (`ledgerguard_ai_blueprint.md`) and roadmap 
 
 ### Exact Next Step
 Start **Phase 1 — Synthetic Data & Policy Knowledge Base**: create the 3 policy Markdown files in `data/policies/` (`bank_fee_schedule.md`, `forex_and_card_fees.md`, `chargeback_and_rbi_rules.md`) and the 2 synthetic CSV statements in `data/sample_statements/` (`month_1_baseline.csv`, `month_2_anomalies.csv`), then inspect and verify all planted test triggers before moving to Phase 2.
+
+---
+
+## [Step 01 — Synthetic Data & Policy Knowledge Base]
+
+- **Date:** 2026-12-21
+- **Status:** PASS — Ready for Phase 2
+
+### What Was Done
+I created the 3 Markdown bank/RBI policy documents for Phase 3 RAG indexing and the 2 synthetic Indian bank statement CSVs for deterministic parsing and cross-month memory testing:
+
+- **Created `data/policies/bank_fee_schedule.md` (39 lines, 5 clauses):** `BFS-1.1` (AMB/MAB ₹590 one-time waiver within 30 days), `BFS-1.2` (duplicate charges within 48h, 60-day dispute window), `BFS-1.3` (SMS alert/maintenance fees), `BFS-1.4` (annual fees, 90-day window), and `BFS-1.5` (late payment fee, 3-day grace period waiver).
+- **Created `data/policies/forex_and_card_fees.md` (26 lines, 2 clauses):** `FX-2.1` (erroneous forex markup & unconsented DCC, 45-day window) and `FX-2.2` (e-mandate 24h pre-debit notice, >10% silent price hikes & zombie charges, 45-day window, T+1 post-revocation NACH reversal).
+- **Created `data/policies/chargeback_and_rbi_rules.md` (32 lines, 3 clauses):** `RBI-3.1` (6 mandatory dispute filing fields), `RBI-3.2` (RBI Circular `DPSS.CO.PD No.629/02.01.014/2019-20` T+1 / T+5 auto-reversal TAT + ₹100/day delay compensation), and `RBI-3.3` (unauthorised transaction liability — 3 working days / 5 calendar days effective Jan 1, 2027, 10-working-day shadow credit, Principal Nodal Officer & RBI Ombudsman `cms.rbi.org.in` escalation after 30 days).
+- **Created `data/sample_statements/month_1_baseline.csv` (17 rows, October 2026):** Clean baseline with salary credit, rent, utilities, groceries/dining, and recurring subscriptions (`CLOUDSTORAGE` ₹499.00, `MUSICSTREAM` ₹119.00, `FITLIFE GYM` ₹1500.00, `NETFLIX` ₹649.00) using realistic Indian banking prefixes (`NEFT/`, `ACH/`, `UPI/RAZORPAY*`, `UPI/PAYU*`, `POS/`). Zero fee rows and zero duplicate pairs.
+- **Created `data/sample_statements/month_2_anomalies.csv` (19 rows, November 2026):** Normal salary, bills, and unchanged subscriptions plus exactly 4 planted test anomalies:
+  1. Duplicate within 24h: `UPI/ZOMATO*ORDER` ₹845.00 (`TXN2026110801` on `2026-11-08` and `TXN2026110901` on `2026-11-09`).
+  2. Minimum Balance Penalty: `BANK FEE - MINIMUM BALANCE PENALTY INCL GST` ₹590.00 (`TXN2026111401`).
+  3. Forex Markup Fee: `CARD FOREX MARKUP FEE 3.5% - DCC INTL` ₹312.50 (`TXN2026111801`).
+  4. Silent >10% Subscription Hike: `UPI/RAZORPAY*CLOUDSTORAGE` ₹499.00 -> ₹625.00 (+25.25%, `TXN2026110501`).
+
+### Verification Commands & Results
+Ran a Python validation script inside `.venv\Scripts\python.exe -` verifying policy headers/clauses, Pandas schema & integrity checks, baseline cleanliness, planted anomaly detection, and printing full CSV previews:
+
+- **Policy Markdown check — PASS** (exit code 0)
+  - `bank_fee_schedule.md`: 39 lines | 5 sections | clauses=`['BFS-1.1', 'BFS-1.2', 'BFS-1.3', 'BFS-1.4', 'BFS-1.5']`
+  - `forex_and_card_fees.md`: 26 lines | 2 sections | clauses=`['FX-2.1', 'FX-2.2']`
+  - `chargeback_and_rbi_rules.md`: 32 lines | 3 sections | clauses=`['RBI-3.1', 'RBI-3.2', 'RBI-3.3']`
+- **CSV schema & integrity check — PASS**
+  - `month_1_baseline.csv`: `rows=17 | cols=['transaction_id', 'date', 'description', 'amount', 'type'] | nulls=0 | unique_ids=True | dates=2026-10-01..2026-10-29 | all_positive=True | types=['CREDIT', 'DEBIT']`
+  - `month_2_anomalies.csv`: `rows=19 | cols=['transaction_id', 'date', 'description', 'amount', 'type'] | nulls=0 | unique_ids=True | dates=2026-11-01..2026-11-28 | all_positive=True | types=['CREDIT', 'DEBIT']`
+- **Month 1 baseline cleanliness — PASS**
+  - Fee-keyword rows: `0` (expected `0`)
+  - Duplicate `(description, amount)` rows: `0` (expected `0`)
+- **Month 2 planted anomalies — PASS**
+  - `[1]` Duplicate within 24h: `TXN2026110801` (`2026-11-08`) & `TXN2026110901` (`2026-11-09`), `UPI/ZOMATO*ORDER`, `845.0`
+  - `[2]` Bank Fee: `TXN2026111401` | `2026-11-14` | `BANK FEE - MINIMUM BALANCE PENALTY INCL GST` | `INR 590.00`
+  - `[3]` Bank Fee: `TXN2026111801` | `2026-11-18` | `CARD FOREX MARKUP FEE 3.5% - DCC INTL` | `INR 312.50`
+  - `[4]` Subscription Hike (`UPI/RAZORPAY*CLOUDSTORAGE`): `INR 499.00 -> INR 625.00 (+25.25%)`
+  - Other common merchants with >10% hike: `[]` (no accidental false positives).
+
+### Issues, Deviations & Decisions
+- **Policy document conciseness:** `forex_and_card_fees.md` (26 lines) and `chargeback_and_rbi_rules.md` (32 lines) are slightly tighter than the rough ~40–70 line target, which keeps each `##` clause compact and intact for Phase 3's `chunk_size=500, overlap=80` splitter without filler text.
+- **Substring safety in CSV descriptions:** Avoided normal merchant words that could falsely trigger fee-keyword substring matches (such as `COFFEE`, which contains `FEE`) and kept all non-anomaly month-over-month price changes strictly under +10%.
+
+### Exact Next Step
+Start **Phase 2 — Contracts, LLM Failover & Deterministic Parser**: implement `src/config.py`, `src/schemas.py`, `src/llm_client.py`, and `src/parser.py`, then run `python -m src.parser` against `data/sample_statements/month_2_anomalies.csv` to verify 100% deterministic detection of duplicates and bank fees before invoking any LLM.

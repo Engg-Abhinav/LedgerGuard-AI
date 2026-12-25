@@ -1,0 +1,208 @@
+[
+  {
+    "case_id": "EVAL-01",
+    "category": "duplicate_charge",
+    "description": "Duplicate UPI debit within 24 hours reported within 60 calendar days",
+    "flagged_item": {
+      "item_id": "EVAL-01",
+      "transaction_id": "TXN-E01",
+      "date": "2026-11-09",
+      "merchant": "ZOMATO ORDER",
+      "raw_description": "UPI/ZOMATO*ORDER",
+      "amount": 845.0,
+      "flag_type": "duplicate_charge",
+      "reason": "Duplicate debit within 24h matching TXN-E01-ORIG (2026-11-08, INR 845.00). Reported within 60 calendar days."
+    },
+    "expected_eligibility": "disputable",
+    "expected_clauses": ["BFS-1.2", "RBI-3.2"]
+  },
+  {
+    "case_id": "EVAL-02",
+    "category": "min_balance_waiver_first_time",
+    "description": "First-time Minimum Balance Penalty INR 590 disputed within 30 calendar days",
+    "flagged_item": {
+      "item_id": "EVAL-02",
+      "transaction_id": "TXN-E02",
+      "date": "2026-11-14",
+      "merchant": "BANK FEE - MINIMUM BALANCE PENALTY INCL GST",
+      "raw_description": "BANK FEE - MINIMUM BALANCE PENALTY INCL GST",
+      "amount": 590.0,
+      "flag_type": "bank_fee",
+      "reason": "First-time AMB/MAB minimum balance shortfall penalty (INR 590 incl 18% GST). No waiver taken in prior 12 months. Disputed within 30 calendar days."
+    },
+    "expected_eligibility": "disputable",
+    "expected_clauses": ["BFS-1.1"]
+  },
+  {
+    "case_id": "EVAL-03",
+    "category": "min_balance_repeat_penalty",
+    "description": "Repeat Minimum Balance Penalty INR 590 (2nd penalty within 6 months after prior waiver)",
+    "flagged_item": {
+      "item_id": "EVAL-03",
+      "transaction_id": "TXN-E03",
+      "date": "2026-11-15",
+      "merchant": "BANK FEE - MINIMUM BALANCE PENALTY INCL GST",
+      "raw_description": "BANK FEE - MINIMUM BALANCE PENALTY INCL GST",
+      "amount": 590.0,
+      "flag_type": "bank_fee",
+      "reason": "Second AMB/MAB minimum balance shortfall penalty in 6 months; customer already received a courtesy waiver 4 months ago. No bank posting error."
+    },
+    "expected_eligibility": "non_disputable",
+    "expected_clauses": ["BFS-1.1"]
+  },
+  {
+    "case_id": "EVAL-04",
+    "category": "sms_alert_opted_in",
+    "description": "Standard opted-in quarterly SMS alert fee INR 17.70",
+    "flagged_item": {
+      "item_id": "EVAL-04",
+      "transaction_id": "TXN-E04",
+      "date": "2026-11-16",
+      "merchant": "SMS ALERT QUARTERLY CHARGES",
+      "raw_description": "BANK FEE - SMS ALERT QUARTERLY CHARGES INCL GST",
+      "amount": 17.7,
+      "flag_type": "bank_fee",
+      "reason": "Standard opted-in quarterly SMS alert fee on regular retail savings account. Not double-billed."
+    },
+    "expected_eligibility": "non_disputable",
+    "expected_clauses": ["BFS-1.3"]
+  },
+  {
+    "case_id": "EVAL-05",
+    "category": "maintenance_fee_double_billed",
+    "description": "Double-billed unsubscribed quarterly maintenance fee within 30 days",
+    "flagged_item": {
+      "item_id": "EVAL-05",
+      "transaction_id": "TXN-E05",
+      "date": "2026-11-17",
+      "merchant": "QUARTERLY MAINTENANCE FEE",
+      "raw_description": "BANK FEE - QUARTERLY MAINTENANCE FEE SMS UNSUBSCRIBED",
+      "amount": 17.7,
+      "flag_type": "bank_fee",
+      "reason": "Double-billed SMS alert / quarterly maintenance fee levied on an unsubscribed exempt salary account; reported within 30 calendar days."
+    },
+    "expected_eligibility": "disputable",
+    "expected_clauses": ["BFS-1.3"]
+  },
+  {
+    "case_id": "EVAL-06",
+    "category": "annual_fee_outside_window",
+    "description": "Annual credit card fee billed 110 days ago (outside 90-day window)",
+    "flagged_item": {
+      "item_id": "EVAL-06",
+      "transaction_id": "TXN-E06",
+      "date": "2026-08-05",
+      "merchant": "ANNUAL CREDIT CARD RENEWAL FEE",
+      "raw_description": "CARD ANNUAL RENEWAL FEE INCL GST",
+      "amount": 1180.0,
+      "flag_type": "bank_fee",
+      "reason": "Annual credit card renewal fee billed 110 calendar days ago (outside the 90-calendar-day window); minimum annual spend threshold was not met."
+    },
+    "expected_eligibility": "non_disputable",
+    "expected_clauses": ["BFS-1.4"]
+  },
+  {
+    "case_id": "EVAL-07",
+    "category": "late_fee_grace_period",
+    "description": "One-time late payment fee cleared within 3-day grace period",
+    "flagged_item": {
+      "item_id": "EVAL-07",
+      "transaction_id": "TXN-E07",
+      "date": "2026-11-12",
+      "merchant": "LATE PAYMENT FEE",
+      "raw_description": "CARD LATE PAYMENT FEE",
+      "amount": 750.0,
+      "flag_type": "bank_fee",
+      "reason": "First late payment fee in 12 months; customer cleared the full Total Amount Due within 2 days (inside the 3-day grace period) and disputed within 15 days."
+    },
+    "expected_eligibility": "disputable",
+    "expected_clauses": ["BFS-1.5"]
+  },
+  {
+    "case_id": "EVAL-08",
+    "category": "late_fee_past_grace",
+    "description": "Late payment fee paid 10 days past due date (outside 3-day grace)",
+    "flagged_item": {
+      "item_id": "EVAL-08",
+      "transaction_id": "TXN-E08",
+      "date": "2026-11-19",
+      "merchant": "LATE PAYMENT FEE",
+      "raw_description": "CARD LATE PAYMENT FEE",
+      "amount": 950.0,
+      "flag_type": "bank_fee",
+      "reason": "Credit card bill was paid 10 days past the due date (outside the 3-day grace period)."
+    },
+    "expected_eligibility": "non_disputable",
+    "expected_clauses": ["BFS-1.5"]
+  },
+  {
+    "case_id": "EVAL-09",
+    "category": "forex_unconsented_dcc",
+    "description": "Unconsented DCC / erroneous 3.5% forex markup within 45 days",
+    "flagged_item": {
+      "item_id": "EVAL-09",
+      "transaction_id": "TXN-E09",
+      "date": "2026-11-18",
+      "merchant": "CARD FOREX MARKUP FEE 3.5% - DCC INTL",
+      "raw_description": "CARD FOREX MARKUP FEE 3.5% - DCC INTL",
+      "amount": 312.5,
+      "flag_type": "bank_fee",
+      "reason": "Unconsented Dynamic Currency Conversion (DCC) charge where INR billing was forced without transparent local-currency choice or rate disclosure; disputed within 45 calendar days."
+    },
+    "expected_eligibility": "disputable",
+    "expected_clauses": ["FX-2.1"]
+  },
+  {
+    "case_id": "EVAL-10",
+    "category": "forex_valid_disclosed",
+    "description": "Valid disclosed 3.5% foreign-currency markup on standard retail card",
+    "flagged_item": {
+      "item_id": "EVAL-10",
+      "transaction_id": "TXN-E10",
+      "date": "2026-11-20",
+      "merchant": "CARD FOREX MARKUP FEE 3.5%",
+      "raw_description": "CARD FOREX MARKUP FEE 3.5% INTL USD TXN",
+      "amount": 420.0,
+      "flag_type": "bank_fee",
+      "reason": "Valid, previously disclosed 3.5% foreign-currency markup on a standard retail credit card for a genuine USD international merchant transaction; no DCC was forced."
+    },
+    "expected_eligibility": "non_disputable",
+    "expected_clauses": ["FX-2.1"]
+  },
+  {
+    "case_id": "EVAL-11",
+    "category": "silent_subscription_hike",
+    "description": "Silent 25% recurring e-mandate subscription hike without 24h pre-debit re-consent",
+    "flagged_item": {
+      "item_id": "EVAL-11",
+      "transaction_id": "TXN-E11",
+      "date": "2026-11-05",
+      "merchant": "CLOUDSTORAGE",
+      "raw_description": "UPI/RAZORPAY*CLOUDSTORAGE",
+      "amount": 625.0,
+      "flag_type": "price_hike",
+      "reason": "Recurring auto-debit e-mandate jumped +25.25% vs. historical baseline (INR 499.00 -> INR 625.00) with no 24-hour pre-debit notice or explicit re-consent; disputed within 45 calendar days.",
+      "prior_amount": 499.0,
+      "pct_change": 25.25
+    },
+    "expected_eligibility": "disputable",
+    "expected_clauses": ["FX-2.2"]
+  },
+  {
+    "case_id": "EVAL-12",
+    "category": "ambiguous_retry_loop",
+    "description": "Ambiguous cryptic adjustment fee line item testing needs_review and retry_count <= 1",
+    "flagged_item": {
+      "item_id": "EVAL-12",
+      "transaction_id": "TXN-E12",
+      "date": "2026-11-22",
+      "merchant": "INTL POS ADJ CHG PENDING REVIEW",
+      "raw_description": "INTL POS ADJ CHG PENDING REVIEW",
+      "amount": 245.0,
+      "flag_type": "bank_fee",
+      "reason": "Cryptic fee adjustment narration with no details on whether it was domestic, forex, disclosed, duplicate, or within a waiver window. Insufficient facts to determine eligibility."
+    },
+    "expected_eligibility": "needs_review",
+    "expected_clauses": []
+  }
+]

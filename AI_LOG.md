@@ -9,7 +9,7 @@
 - [x] **Phase 2:** Contracts, LLM Failover & Deterministic Parser (`src/config.py`, `src/schemas.py`, `src/llm_client.py`, `src/parser.py`)
 - [x] **Phase 3:** RAG Policy Retriever & SQLite Long-Term Memory (`src/rag.py`, `src/memory.py`)
 - [x] **Phase 4:** LangGraph Orchestrator + HITL `interrupt()` (`src/graph.py`)
-- [ ] **Phase 5:** LangSmith Observability & Offline Eval Suite (`evals/test_cases.json`, `evals/run_eval.py`)
+- [x] **Phase 5:** LangSmith Observability & Offline Eval Suite (`evals/test_cases.json`, `evals/run_eval.py`)
 - [ ] **Phase 6:** 3-Step Streamlit Wizard & Deployment (`app.py`, `requirements.txt`, Streamlit Community Cloud)
 
 ---
@@ -261,3 +261,46 @@ Ran the 4-scenario live end-to-end HITL suite in `.venv\Scripts\python.exe -u -`
 
 ### Exact Next Step
 Start **Phase 5 — LangSmith Observability & Offline Eval Suite**: resolve the LangSmith `403` key/endpoint scope so trace trees upload cleanly, create `evals/test_cases.json` (12 ground-truth cases), and build `evals/run_eval.py` measuring citation groundedness, dispute classification accuracy, and loop/latency bounds.
+
+---
+
+## [Step 05 — LangSmith Observability & 12-Case Offline Eval Suite]
+
+- **Date:** 2026-12-25
+- **Status:** PASS — Ready for Phase 6
+
+### What Was Done
+I resolved the LangSmith region endpoint (`https://aws.api.smith.langchain.com` authenticated cleanly with project `LedgerGuard-AI`), fixed `draft.cited_clause` enforcement in `src/graph.py`, created the 12-case ground-truth evaluation dataset, and ran both tagged end-to-end parent traces and the LangSmith SDK offline evaluation suite:
+
+- **`src/graph.py`:** Tightened `draft_and_persist` prompt + deterministic guard so `draft["cited_clause"]` cites the substantive policy clause from `PolicyVerdict` (e.g., `BFS-1.1`, `BFS-1.2`) rather than substituting `RBI-3.1`, while preserving all 6 mandatory `RBI-3.1` fields inside `body`.
+- **`evals/test_cases.json`:** 12 ground-truth scenarios covering all clauses across `bank_fee_schedule.md`, `forex_and_card_fees.md`, and `chargeback_and_rbi_rules.md` (6 disputable, 5 non-disputable, 1 ambiguous `needs_review` retry-loop case).
+- **`evals/run_eval.py`:** Idempotently upserts dataset `LedgerGuard-AI-Eval-12`, runs Part A (2 tagged E2E parent traces on Month 1 & Month 2 pause/resume) and Part B (`langsmith.evaluate(..., max_concurrency=1)` with `citation_groundedness`, `classification_accuracy`, and `loop_and_latency_bound` evaluators), and saves `evals/eval_results.json`.
+- **`evals/eval_results.json`:** Committed lightweight summary artifact with per-case and aggregate metrics for `README.md` / resume bullets.
+
+### Verification Commands & Results
+1. **LangSmith Pre-Flight Auth Probe — PASS**
+   - `LANGSMITH_ENDPOINT=https://aws.api.smith.langchain.com` | `LANGSMITH_PROJECT=LedgerGuard-AI` | zero `403` errors.
+   - Created project `LedgerGuard-AI` (`id=755cc0d2-1731-465b-b43b-ee5d5630e4a7`).
+2. **Part A — 2 End-to-End Parent Traces (`.venv\Scripts\python.exe -u -m evals.run_eval`) — PASS**
+   - Gemini hit a real `503 UNAVAILABLE` demand spike; automatic failover switched cleanly to Groq (`openai/gpt-oss-120b`).
+   - Month 1 baseline completed cleanly (`0` flags, `16` baselines).
+   - Month 2 paused (`4` flags) -> resumed approving `FLAG-001` & `FLAG-002` -> `2` drafts.
+   - `Draft cited_clause map: {'FLAG-001': 'BFS-1.2', 'FLAG-002': 'BFS-1.1'}`
+   - Cleanup: `eval_trace_user` deleted `16` rows, `0` remaining.
+3. **Part B — 12-Case LangSmith Offline Eval (`ledgerguard-p5-60890f7f`) — PASS (exit code `0`)**
+   - **Citation Groundedness:** **`100.0%` (12/12)**
+   - **Classification Accuracy:** **`100.0%` (12/12)**
+   - **Non-Disputable False Positives:** **`0`** (target: `0`)
+   - **Max Retry Count:** **`1`** (strictly `<= 1`; `EVAL-01`–`EVAL-11` passed on first pass `retry=0`, ambiguous `EVAL-12` retried once `retry=1` -> `needs_review`)
+   - **p50 / p95 Latency (ms):** **`7474.6 / 19158.6`**
+   - **Active Provider / Failover:** **`groq / True`**
+   - **Token Usage (prompt/completion/total):** **`47,632 / 28,584 / 76,216`**
+   - **LangSmith Experiment URL:** `https://aws.smith.langchain.com/o/352a12ca-9d8e-4900-b7c9-18bd64eba006/projects/p/c32d5719-f939-40db-a9d2-43befc1ad0b6`
+   - **LangSmith Compare URL:** `https://aws.smith.langchain.com/o/352a12ca-9d8e-4900-b7c9-18bd64eba006/datasets/e9989805-dbc1-4604-a448-5a747d211fea/compare?selectedSessions=c32d5719-f939-40db-a9d2-43befc1ad0b6`
+
+### Issues, Deviations & Decisions
+- **Deprecation warning noted (non-blocking):** `langsmith` logged a `LangSmithDeprecationWarning` noting `client.list_runs()` will be removed after Feb 15, 2027 (migrate to `client.runs.query()` later if upgrading SDK).
+- **No Phase 6 files created:** `app.py` and `requirements.txt` remain deferred to Phase 6.
+
+### Exact Next Step
+Start **Phase 6 — 3-Step Streamlit Wizard & Deployment**: build `app.py` (Step 1 Upload + 1-click sample buttons, Step 2 Live Audit & HITL Approval Gate with Approve/Edit/Reject + failover banner, Step 3 Dispute Drafts, Memory Baseline table & Telemetry card + sidebar Reset Demo Memory button), generate a clean Linux-compatible `requirements.txt`, test locally, and prepare for Streamlit Community Cloud deploy.

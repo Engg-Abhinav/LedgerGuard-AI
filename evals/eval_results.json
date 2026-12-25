@@ -1,0 +1,201 @@
+{
+  "dataset_name": "LedgerGuard-AI-Eval-12",
+  "dataset_id": "e9989805-dbc1-4604-a448-5a747d211fea",
+  "experiment_name": "ledgerguard-p5-60890f7f",
+  "experiment_url": "https://aws.smith.langchain.com/o/352a12ca-9d8e-4900-b7c9-18bd64eba006/projects/p/c32d5719-f939-40db-a9d2-43befc1ad0b6",
+  "total_cases": 12,
+  "citation_groundedness_pct": 100.0,
+  "classification_accuracy_pct": 100.0,
+  "non_disputable_false_positives": 0,
+  "max_retry_count": 1,
+  "p50_latency_ms": 7474.6,
+  "p95_latency_ms": 19158.6,
+  "active_provider": "groq",
+  "failover_triggered": true,
+  "failover_events": [],
+  "token_usage": {
+    "prompt_tokens": 47632,
+    "completion_tokens": 28584,
+    "total_tokens": 76216
+  },
+  "cases": [
+    {
+      "case_id": "EVAL-01",
+      "expected": "disputable",
+      "actual": "disputable",
+      "clause": "BFS-1.2",
+      "expected_clauses": [
+        "BFS-1.2",
+        "RBI-3.2"
+      ],
+      "grounded": true,
+      "false_positive_non_disputable": false,
+      "retry_count": 0,
+      "latency_ms": 7499.5,
+      "provider": "groq"
+    },
+    {
+      "case_id": "EVAL-02",
+      "expected": "disputable",
+      "actual": "disputable",
+      "clause": "BFS-1.1",
+      "expected_clauses": [
+        "BFS-1.1"
+      ],
+      "grounded": true,
+      "false_positive_non_disputable": false,
+      "retry_count": 0,
+      "latency_ms": 8877.8,
+      "provider": "groq"
+    },
+    {
+      "case_id": "EVAL-03",
+      "expected": "non_disputable",
+      "actual": "non_disputable",
+      "clause": "BFS-1.1",
+      "expected_clauses": [
+        "BFS-1.1"
+      ],
+      "grounded": true,
+      "false_positive_non_disputable": false,
+      "retry_count": 0,
+      "latency_ms": 6424.8,
+      "provider": "groq"
+    },
+    {
+      "case_id": "EVAL-04",
+      "expected": "non_disputable",
+      "actual": "non_disputable",
+      "clause": "BFS-1.3",
+      "expected_clauses": [
+        "BFS-1.3"
+      ],
+      "grounded": true,
+      "false_positive_non_disputable": false,
+      "retry_count": 0,
+      "latency_ms": 8990.8,
+      "provider": "groq"
+    },
+    {
+      "case_id": "EVAL-05",
+      "expected": "disputable",
+      "actual": "disputable",
+      "clause": "BFS-1.3",
+      "expected_clauses": [
+        "BFS-1.3"
+      ],
+      "grounded": true,
+      "false_positive_non_disputable": false,
+      "retry_count": 0,
+      "latency_ms": 6756.6,
+      "provider": "groq"
+    },
+    {
+      "case_id": "EVAL-06",
+      "expected": "non_disputable",
+      "actual": "non_disputable",
+      "clause": "BFS-1.4",
+      "expected_clauses": [
+        "BFS-1.4"
+      ],
+      "grounded": true,
+      "false_positive_non_disputable": false,
+      "retry_count": 0,
+      "latency_ms": 7474.6,
+      "provider": "groq"
+    },
+    {
+      "case_id": "EVAL-07",
+      "expected": "disputable",
+      "actual": "disputable",
+      "clause": "BFS-1.5",
+      "expected_clauses": [
+        "BFS-1.5"
+      ],
+      "grounded": true,
+      "false_positive_non_disputable": false,
+      "retry_count": 0,
+      "latency_ms": 5991.7,
+      "provider": "groq"
+    },
+    {
+      "case_id": "EVAL-08",
+      "expected": "non_disputable",
+      "actual": "non_disputable",
+      "clause": "BFS-1.5",
+      "expected_clauses": [
+        "BFS-1.5"
+      ],
+      "grounded": true,
+      "false_positive_non_disputable": false,
+      "retry_count": 0,
+      "latency_ms": 10455.0,
+      "provider": "groq"
+    },
+    {
+      "case_id": "EVAL-09",
+      "expected": "disputable",
+      "actual": "disputable",
+      "clause": "FX-2.1",
+      "expected_clauses": [
+        "FX-2.1"
+      ],
+      "grounded": true,
+      "false_positive_non_disputable": false,
+      "retry_count": 0,
+      "latency_ms": 8940.0,
+      "provider": "groq"
+    },
+    {
+      "case_id": "EVAL-10",
+      "expected": "non_disputable",
+      "actual": "non_disputable",
+      "clause": "FX-2.1",
+      "expected_clauses": [
+        "FX-2.1"
+      ],
+      "grounded": true,
+      "false_positive_non_disputable": false,
+      "retry_count": 0,
+      "latency_ms": 5393.5,
+      "provider": "groq"
+    },
+    {
+      "case_id": "EVAL-11",
+      "expected": "disputable",
+      "actual": "disputable",
+      "clause": "FX-2.2",
+      "expected_clauses": [
+        "FX-2.2"
+      ],
+      "grounded": true,
+      "false_positive_non_disputable": false,
+      "retry_count": 0,
+      "latency_ms": 5533.4,
+      "provider": "groq"
+    },
+    {
+      "case_id": "EVAL-12",
+      "expected": "needs_review",
+      "actual": "needs_review",
+      "clause": "FX-2.1",
+      "expected_clauses": [],
+      "grounded": true,
+      "false_positive_non_disputable": false,
+      "retry_count": 1,
+      "latency_ms": 19158.6,
+      "provider": "groq"
+    }
+  ],
+  "e2e_traces": {
+    "month1_flagged": 0,
+    "month2_flagged": 4,
+    "month2_drafts": 2,
+    "cited_by_item": {
+      "FLAG-001": "BFS-1.2",
+      "FLAG-002": "BFS-1.1"
+    },
+    "active_provider": "groq",
+    "failover_triggered": true
+  }
+}

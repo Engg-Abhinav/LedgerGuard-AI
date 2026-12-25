@@ -220,15 +220,21 @@ def draft_and_persist(state: AuditState) -> dict[str, Any]:
             note = decisions.get(iid, {}).get("note", "")
             prompt = (
                 "Draft a concise, formal bank dispute email compliant with Clause RBI-3.1. "
-                "You MUST include: (1) Transaction ID, (2) Transaction Date, (3) Exact Disputed "
-                "Amount in INR, (4) Merchant/Fee Description, (5) Applicable Policy Clause ID, "
-                "and (6) Specific Remedy Requested. Use the exact numbers provided—never alter math.\n\n"
+                "You MUST include all 6 mandatory RBI-3.1 fields inside `body`: (1) Transaction ID, "
+                "(2) Transaction Date, (3) Exact Disputed Amount in INR, (4) Merchant/Fee Description, "
+                "(5) Applicable Policy Clause ID, and (6) Specific Remedy Requested. "
+                "For the `cited_clause` field, ALWAYS cite the substantive policy clause from "
+                "POLICY VERDICT (`policy_clause`, e.g., BFS-1.1, BFS-1.2, FX-2.1, FX-2.2) — NOT RBI-3.1. "
+                "Use the exact numbers provided—never alter math.\n\n"
                 f"FLAGGED ITEM:\n{item}\n\nPOLICY VERDICT:\n{verdict}\n\nUSER EDIT NOTE:\n{note or 'None'}"
             )
             draft = llm.invoke(prompt).model_dump()
             draft["item_id"] = iid
             draft["transaction_id"] = item["transaction_id"]
             draft["disputed_amount"] = float(item["amount"])
+            substantive = str(verdict.get("policy_clause") or "").strip()
+            if substantive and substantive != "RBI-3.1" and str(draft.get("cited_clause") or "").strip() in ("", "RBI-3.1"):
+                draft["cited_clause"] = substantive
             drafts.append(draft)
 
     updated_count = update_baselines(user_id, state.get("raw_transactions") or [])

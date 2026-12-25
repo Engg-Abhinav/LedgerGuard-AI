@@ -10,7 +10,7 @@
 - [x] **Phase 3:** RAG Policy Retriever & SQLite Long-Term Memory (`src/rag.py`, `src/memory.py`)
 - [x] **Phase 4:** LangGraph Orchestrator + HITL `interrupt()` (`src/graph.py`)
 - [x] **Phase 5:** LangSmith Observability & Offline Eval Suite (`evals/test_cases.json`, `evals/run_eval.py`)
-- [ ] **Phase 6:** 3-Step Streamlit Wizard & Deployment (`app.py`, `requirements.txt`, Streamlit Community Cloud)
+- [x] **Phase 6:** 3-Step Streamlit Wizard & Deployment (`app.py`, `requirements.txt`, Streamlit Community Cloud)
 
 ---
 
@@ -304,3 +304,49 @@ I resolved the LangSmith region endpoint (`https://aws.api.smith.langchain.com` 
 
 ### Exact Next Step
 Start **Phase 6 — 3-Step Streamlit Wizard & Deployment**: build `app.py` (Step 1 Upload + 1-click sample buttons, Step 2 Live Audit & HITL Approval Gate with Approve/Edit/Reject + failover banner, Step 3 Dispute Drafts, Memory Baseline table & Telemetry card + sidebar Reset Demo Memory button), generate a clean Linux-compatible `requirements.txt`, test locally, and prepare for Streamlit Community Cloud deploy.
+
+---
+
+## [Step 06 — 3-Step Streamlit Wizard, Deprecation Cleanup & Cloud Readiness]
+
+- **Date:** 2026-12-26
+- **Status:** PASS — Ready for Streamlit Community Cloud Deployment
+
+### What Was Done
+I completed the full 6-phase LedgerGuard AI build by migrating LangSmith run queries off deprecated APIs, building the executive 3-step Streamlit wizard, creating a cloud-safe `requirements.txt`, and writing a portfolio-ready `README.md`:
+
+- **`evals/run_eval.py`:** Replaced deprecated `client.list_runs(...)` with SmithDB-backed async `client.runs.query(project_ids=[project_id], is_root=False, selects=["ID", "PROMPT_TOKENS", "COMPLETION_TOKENS", "TOTAL_TOKENS"])` wrapped via `asyncio.run(...)`. Zero `LangSmithDeprecationWarning`s!
+- **`app.py`:** Executive fintech 3-step wizard (`load_secrets()` called before LangChain/LangGraph imports):
+  - **Sidebar:** User profile ID (`demo_user`), `thread_id`, live recurring baseline count, LLM provider/failover badge, **"Reset Demo Memory"** button, and Phase 5 Eval Trust Card.
+  - **Failover Alerts:** Prominent `st.warning` banner + one-shot `st.toast` whenever `telemetry["failover_triggered"]` is `True`.
+  - **Step 1 — Upload Statement:** CSV drag-and-drop uploader + 1-click *"Load Month 1 Baseline"* and *"Load Month 2 Anomaly Statement"* buttons + preview table + *"Run Statement Audit"*.
+  - **Step 2 — Live Audit & Approval Gate:** Clean-statement fast path (0 anomalies -> baselines saved) AND paused `__interrupt__` HITL cards with KPI metrics, clause citations, verbatim quotes, **Approve/Reject checkboxes**, optional **Edit Notes**, and **"Resume & Draft Approved Disputes"** (`Command(resume=...)`).
+  - **Step 3 — Dispute Drafts & Telemetry:** Copyable `RBI-3.1` email drafts + `.txt` download buttons, updated SQLite recurring baseline table, telemetry/latency card, and *"Audit Another Statement"* button.
+  - Updated deprecated Streamlit `use_container_width=True` to `width="stretch"` across all 12 call sites.
+- **`requirements.txt`:** Clean 14-package cross-platform list with zero Windows-only dependencies.
+- **`README.md`:** Portfolio-ready documentation with problem/solution, Mermaid 5-node LangGraph diagram, stack table, non-negotiable rules, Phase 5 verified eval metrics (including exact de-duplicated leaf-span token counts), local setup, and Streamlit Community Cloud deployment guide.
+
+### Verification Commands & Results
+1. **Deprecation removal & syntax compile — PASS**
+   - Confirmed zero occurrences of `list_runs` in `evals/run_eval.py`.
+   - `python -m py_compile evals/run_eval.py app.py` — exit code `0`.
+2. **Live SmithDB `client.runs.query` check (`ledgerguard-p5-60890f7f`) — PASS**
+   - `runs.query result: {'prompt_tokens': 11908, 'completion_tokens': 7146, 'total_tokens': 19054, 'count': 77}`
+   - `LangSmith deprecation warnings: 0`
+   - *(Insight: legacy `list_runs(is_root=False)` had rolled up nested parent spans 4× = 76,216; SmithDB `runs.query` reports exact non-double-counted leaf LLM tokens = 19,054.)*
+3. **Streamlit `AppTest` smoke test — PASS**
+   - Initial render, `Load Month 1 Baseline`, `Reset Demo Memory`, and post-`width="stretch"` re-verify all passed with zero exceptions.
+4. **Headless Streamlit boot & health check — PASS**
+   - Launched `streamlit run app.py --server.headless true --server.port 8501`.
+   - `http://localhost:8501/_stcore/health` returned `HTTP 200 | body='ok'`.
+   - Clean shutdown with zero tracebacks.
+5. **`requirements.txt` & Git hygiene — PASS**
+   - 14 packages, zero Windows-only (`win32`/`pywin`) dependencies.
+   - `.gitignore` verified ignoring `.env`, `.streamlit/secrets.toml`, `.data/`, `.data/memory.db`, and `.venv/`.
+
+### Issues, Deviations & Decisions
+- Replaced Streamlit's deprecated `use_container_width=True` with `width="stretch"` (12 occurrences) after spotting the deprecation notice during `AppTest`.
+- Kept `README.md` token count aligned with SmithDB's exact leaf-LLM-span count (`19,054` tokens).
+
+### Exact Next Step
+Deploy to **Streamlit Community Cloud** (`share.streamlit.io` → repo `Engg-Abhinav/LedgerGuard-AI`, branch `main`, main file `app.py`), paste TOML secrets (`GOOGLE_API_KEY`, `GROQ_API_KEY`, `LANGSMITH_TRACING`, `LANGSMITH_API_KEY`, `LANGSMITH_ENDPOINT="https://aws.api.smith.langchain.com"`, `LANGSMITH_PROJECT="LedgerGuard-AI-Prod"`), and run the live Month 1 → Month 2 → Approve/Resume smoke test.

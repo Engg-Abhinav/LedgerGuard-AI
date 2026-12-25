@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 import math
 import os
@@ -285,11 +286,20 @@ def run_part_b_offline_eval(client: Client, project_name: str, sticky_provider: 
     try:
         proj = client.read_project(project_name=exp_name)
         exp_url = f"{getattr(proj, 'url', '') or ''}"
-        runs = list(client.list_runs(project_name=exp_name, is_root=False))
-        for run in runs:
-            token_totals["prompt_tokens"] += int(getattr(run, "prompt_tokens", 0) or 0)
-            token_totals["completion_tokens"] += int(getattr(run, "completion_tokens", 0) or 0)
-            token_totals["total_tokens"] += int(getattr(run, "total_tokens", 0) or 0)
+
+        async def _query_tokens(project_id: str) -> dict[str, int]:
+            totals = {"prompt_tokens": 0, "completion_tokens": 0, "total_tokens": 0}
+            async for run in client.runs.query(
+                project_ids=[project_id],
+                is_root=False,
+                selects=["ID", "PROMPT_TOKENS", "COMPLETION_TOKENS", "TOTAL_TOKENS"],
+            ):
+                totals["prompt_tokens"] += int(getattr(run, "prompt_tokens", 0) or 0)
+                totals["completion_tokens"] += int(getattr(run, "completion_tokens", 0) or 0)
+                totals["total_tokens"] += int(getattr(run, "total_tokens", 0) or 0)
+            return totals
+
+        token_totals = asyncio.run(_query_tokens(str(proj.id)))
     except Exception:
         pass
     if not exp_url:

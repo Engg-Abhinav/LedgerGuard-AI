@@ -8,7 +8,7 @@
 - [x] **Phase 1:** Synthetic Data & Policy Knowledge Base (`data/policies/*.md`, `data/sample_statements/*.csv`)
 - [x] **Phase 2:** Contracts, LLM Failover & Deterministic Parser (`src/config.py`, `src/schemas.py`, `src/llm_client.py`, `src/parser.py`)
 - [x] **Phase 3:** RAG Policy Retriever & SQLite Long-Term Memory (`src/rag.py`, `src/memory.py`)
-- [ ] **Phase 4:** LangGraph Orchestrator + HITL `interrupt()` (`src/graph.py`)
+- [x] **Phase 4:** LangGraph Orchestrator + HITL `interrupt()` (`src/graph.py`)
 - [ ] **Phase 5:** LangSmith Observability & Offline Eval Suite (`evals/test_cases.json`, `evals/run_eval.py`)
 - [ ] **Phase 6:** 3-Step Streamlit Wizard & Deployment (`app.py`, `requirements.txt`, Streamlit Community Cloud)
 
@@ -200,3 +200,64 @@ I implemented both Phase 3 modules in `src/` with zero LLM calls in memory detec
 
 ### Exact Next Step
 Start **Phase 4 — LangGraph Orchestrator + HITL `interrupt()`**: build `src/graph.py` wiring the 5-node workflow (`parse_and_detect -> compare_long_term_memory -> rag_policy_audit -> human_approval_gate -> draft_and_persist`) with `max_retries=1` RAG rewrite loop, `SqliteSaver` checkpoints, pure `human_approval_gate` before `interrupt()`, and verify the 2-step pause + `Command(resume=...)` CLI test.
+
+---
+
+## [Step 04 — LangGraph Orchestrator + HITL `interrupt()`]
+
+- **Date:** 2026-12-25
+- **Status:** PASS — Ready for Phase 5
+
+### What Was Done
+I implemented the 5-node LangGraph orchestrator in `src/graph.py` and hardened `src/llm_client.py` after catching real-world Gemini timeout and Groq schema/TPM edge cases during live end-to-end testing:
+
+- **`src/graph.py` (284 total lines / 244 non-blank):**
+  - Exact 5-node topology: `parse_and_detect -> compare_long_term_memory -> rag_policy_audit -> human_approval_gate -> draft_and_persist`.
+  - `parse_and_detect`: deterministic Pandas parsing, JSON-serializable state, initializes `telemetry` (`summary_stats`, `node_latencies_ms`, `retrieved_clauses_by_item`, failover metadata).
+  - `compare_long_term_memory`: read-only SQLite recall appending deduplicated `price_hike` / `zombie_charge` flags.
+  - `rag_policy_audit`: single `retrieve_policy_hits()` call per audited item (logged in `telemetry["retrieved_clauses_by_item"]`), strict `PolicyVerdict` evaluation, and a hard-capped `max_retries=1` rewrite loop re-auditing only `low`-confidence or `needs_review` items.
+  - `human_approval_gate`: 100% pure before `interrupt(payload)` (zero side effects, JSON-serializable payload); skips pause cleanly when `flagged_items` is empty; routes to `END` if all flagged items are rejected.
+  - `draft_and_persist`: drafts `RBI-3.1` dispute emails strictly for `approve`/`edit` items with deterministic `disputed_amount`, then calls `update_baselines()` in SQLite.
+  - Exposes `get_sqlite_checkpointer(db_path)` context manager and `build_graph(checkpointer, checkpoint_db_path)` using `SqliteSaver` (`check_same_thread=False`).
+- **`src/llm_client.py` (111 total lines / 92 non-blank, hardened during live test):**
+  - Added fail-fast timeouts (`max_retries=0, timeout=15` on Gemini; `max_retries=3, timeout=30` on Groq).
+  - Added `504`, `DEADLINE_EXCEEDED`, and `timeout` markers to `FAILOVER_MARKERS` plus sticky Groq routing within the same audit session once failover triggers.
+  - Switched Groq `.with_structured_output()` to `method="json_schema"` for strict schema compliance.
+
+### Verification Commands & Results
+Ran the 4-scenario live end-to-end HITL suite in `.venv\Scripts\python.exe -u -` (exit code `0`, `117.3s` total):
+
+1. **Scenario 1 — Month 1 Clean Baseline (No False Interrupt) — PASS**
+   - `Interrupted: False | Flagged: 0 | Drafts: 0 | Baselines saved: 16` (`0.9s`)
+   - `Telemetry latencies: {'parse_and_detect': 27.9, 'compare_long_term_memory': 1.0, 'rag_policy_audit': 0.0, 'draft_and_persist': 198.7}`
+2. **Scenario 2 — Month 2 Anomalies Pause at `__interrupt__` — PASS**
+   - Gemini hit real `504 DEADLINE_EXCEEDED`; automatic failover emitted `[ALERT][LLM FAILOVER]` and switched seamlessly to Groq (`openai/gpt-oss-120b`).
+   - `Interrupted: True | Payload JSON bytes: 4167 | Flagged items: 4 | Drafts while paused: 0`
+   - `Summary: {'flagged_count': 4, 'total_flagged_amount': 2372.5, 'debit_total': 41179.5}`
+   - `Retry count: 1` (live-verified bounded retry loop triggered on `FLAG-003` and stopped cleanly at `1`.)
+   - Verdicts:
+     - `FLAG-001 | TXN2026110901 | duplicate_charge | INR 845.00 | disputable | BFS-1.2 (bank_fee_schedule.md) | conf=high`
+     - `FLAG-002 | TXN2026111401 | bank_fee | INR 590.00 | disputable | BFS-1.1 (bank_fee_schedule.md) | conf=high`
+     - `FLAG-003 | TXN2026111801 | bank_fee | INR 312.50 | needs_review | FX-2.1 (forex_and_card_fees.md) | conf=low`
+     - `MEM-001 | TXN2026110501 | price_hike | INR 625.00 | disputable | FX-2.2 (forex_and_card_fees.md) | conf=high`
+   - `Retrieved clause logs recorded for items: ['FLAG-001', 'FLAG-002', 'FLAG-003', 'MEM-001']`
+3. **Scenario 3 — Cross-Restart Resume via `SqliteSaver` — PASS**
+   - Re-instantiated a fresh graph + `SqliteSaver`, resumed `thread_id="p4-m2"` (`1 approve`, `1 edit` with note, `2 reject`).
+   - `Drafts generated: 2` (`TXN2026110901` INR `845.00` and `TXN2026111401` INR `590.00`), both passed `RBI-3.1(txn=True, amt=True, clause=True)`.
+   - `Baselines updated in Scenario 3: 15`
+   - `Node latencies: {'parse_and_detect': 18.6, 'compare_long_term_memory': 1.2, 'rag_policy_audit': 10405.5, 'draft_and_persist': 13308.7}`
+4. **Scenario 4 — All-Rejected Branch — PASS**
+   - Resumed fresh thread `p4-reject` rejecting all 4 items -> routed to `END` with `drafts=0`.
+5. **Cleanup, Line Counts & Git Hygiene — PASS**
+   - `Cleanup memory.db for phase4_verify: deleted=16, remaining=0`; temp checkpoint DB removed.
+   - `src/*.py`: `config.py` (46), `graph.py` (284), `llm_client.py` (111), `memory.py` (180), `parser.py` (168), `rag.py` (138), `schemas.py` (80), `__init__.py` (0) — **TOTAL: 1007 total lines (852 non-blank)**.
+   - `.gitignore` verified ignoring `.env`, `.data/`, `.data/memory.db`, and `.data/checkpoints.db`.
+
+### Issues, Deviations & Decisions
+- **Real-world Gemini `504` & Groq hardening:** Live testing caught three real SDK issues we fixed immediately in `src/llm_client.py`: (1) Gemini default `max_retries=6, timeout=None` caused multi-minute hangs on `504 DEADLINE_EXCEEDED`, (2) Groq default tool-calling omitted `reasoning` once (`tool_use_failed`), fixed by `method="json_schema"`, and (3) Groq free-tier 8,000 TPM burst limit fixed with `max_retries=3`.
+- **Minor prompt polish note for Phase 5:** Both dispute drafts in Scenario 3 cited `RBI-3.1` in `draft.cited_clause` instead of the substantive policy clause (`BFS-1.2` / `BFS-1.1`). Worth tightening the `draft_and_persist` prompt in Phase 5 if evals assert exact substantive clause matching.
+- **LangSmith `403` still present:** Background ingest logged `403 Forbidden` against `https://eu.api.smith.langchain.com/runs/multipart` — address `LANGSMITH_API_KEY` / workspace scope at the start of Phase 5.
+- **No Phase 5/6 files created:** `evals/` and `app.py` remain untouched.
+
+### Exact Next Step
+Start **Phase 5 — LangSmith Observability & Offline Eval Suite**: resolve the LangSmith `403` key/endpoint scope so trace trees upload cleanly, create `evals/test_cases.json` (12 ground-truth cases), and build `evals/run_eval.py` measuring citation groundedness, dispute classification accuracy, and loop/latency bounds.

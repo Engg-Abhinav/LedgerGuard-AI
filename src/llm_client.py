@@ -18,11 +18,16 @@ T = TypeVar("T", bound=BaseModel)
 FAILOVER_MARKERS = (
     "429",
     "503",
+    "504",
     "404",
     "resource_exhausted",
     "rate_limit",
     "rate limit",
     "quota",
+    "deadline_exceeded",
+    "deadline expired",
+    "timeout",
+    "timed out",
     "notfound",
     "not found",
     "serviceunavailable",
@@ -66,6 +71,8 @@ class FailoverStructuredLLM:
 
     def invoke(self, messages: Any) -> Any:
         """Invoke primary LLM; auto-switch to Groq and alert on failover errors."""
+        if self.telemetry.get("failover_triggered") and self.telemetry.get("active_provider") == "groq":
+            return self.fallback.invoke(messages)
         try:
             result = self.primary.invoke(messages)
             self.telemetry["active_provider"] = "gemini"
@@ -97,6 +104,8 @@ class FailoverStructuredLLM:
 def get_structured_llm(schema: type[T], telemetry: dict[str, Any] | None = None) -> FailoverStructuredLLM:
     """Create a schema-bound LLM client with automatic Gemini -> Groq failover."""
     load_secrets()
-    primary = ChatGoogleGenerativeAI(model=PRIMARY_MODEL).with_structured_output(schema)
-    fallback = ChatGroq(model=FALLBACK_MODEL, temperature=0).with_structured_output(schema)
+    primary = ChatGoogleGenerativeAI(model=PRIMARY_MODEL, max_retries=0, timeout=15).with_structured_output(schema)
+    fallback = ChatGroq(model=FALLBACK_MODEL, temperature=0, max_retries=3, timeout=30).with_structured_output(
+        schema, method="json_schema"
+    )
     return FailoverStructuredLLM(primary=primary, fallback=fallback, telemetry=telemetry)

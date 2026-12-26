@@ -419,3 +419,31 @@ I added zero-cost multi-user authentication and a dual-backend **Neon Serverless
 
 ### Exact Next Step
 Wait ~75–90s for Streamlit Community Cloud to redeploy `main`, then execute live production smoke checks (`Neon Cloud Postgres` badge active, `Continue with Google` enabled, temporary email signup + Neon reload persistence + cleanup) on `https://ai-ledgerguard.streamlit.app/`.
+
+---
+
+## [Step 08B — Popover Auto-Close & Responsive Navbar Polish]
+
+- **Date:** 2026-12-27
+- **Status:** PASS — Pushed to `origin main` for Streamlit Cloud Check
+
+### What Was Done
+I fixed the top-right account popover staying open after clicks/auth transitions and eliminated center navbar tab ellipsis on narrower `1024px–1366px` laptop viewports:
+
+- **`ui/theme.py`:**
+  - Switched the account trigger to Streamlit's stateful popover API (`st.popover(..., key="nav_account_popover", on_change="rerun", width="stretch")`).
+  - Added a pre-render auto-close guard consuming `_close_account_popover` and checking `_last_nav_page` / `_last_nav_user_id` before instantiating `st.popover(...)` (avoiding `StreamlitWidgetAlreadyInstantiatedError`).
+  - Wired all popover action buttons (`Sign In / Create Account`, `Account & History`, `Reset Demo Memory`, `Reset My Vault`, `Sign Out`) to `_queue_popover_action(action)` `on_click` callbacks that close the popover immediately and execute the deferred action cleanly right after the popover block.
+  - Rebalanced navbar column ratios to `[1.55, 0.80, 1.24, 1.32, 1.04, 1.08, 1.05, 1.18]` with compact padding, `clamp(0.73rem, 0.86vw, 0.87rem)` typography, `white-space: nowrap`, and glassmorphic `[data-testid="stPopoverBody"]` styling (`min-width: 280px`).
+- **`src/auth.py`:** Set `session_state["_close_account_popover"] = True` inside `sync_account_session()` (when `user_id` changes) and `sign_out_account()` so post-render auth actions safely close the popover on the next rerun without mutating an instantiated widget key.
+
+### Verification Results
+- **`py_compile` & `AppTest`:** PASS (`app.py`, `src/auth.py`, `ui/theme.py`, `ui/auth.py`).
+- **Local Browser Verification (`http://localhost:8501`):**
+  - `1440×900` popover auto-close: **PASS** — `Guest · 0` → `Sign In / Create Account` closed popover (`count=0`) on `/auth`; `Create Account` (`poptest@ledgerguard.test`) landed on Home as `● Pop · 0` with zero errors & closed popover; `Sign Out` returned to `Guest · 0` on Home with closed popover (`count=0`).
+  - `1024×768` narrow navbar check: **PASS** — All 5 center tabs (`Home`, `Audit Studio`, `Memory Vault`, `Policy KB`, `Telemetry`) rendered in full with zero ellipsis and `+9.6px` to `+19.4px` horizontal gaps.
+- **Cleanup:** Deleted `poptest@ledgerguard.test` from local `.data/memory.db` (`remaining=0`) and stopped local Streamlit server.
+- **Hard Boundary Check:** `src/graph.py`, `src/parser.py`, `src/rag.py`, `src/llm_client.py`, `src/schemas.py`, and `evals/*` remain untouched.
+
+### Exact Next Step
+Wait ~45s for Streamlit Cloud to redeploy `https://ai-ledgerguard.streamlit.app/`, then verify popover auto-close and untruncated navbar tabs at both `1440×900` and `1024×768` live.

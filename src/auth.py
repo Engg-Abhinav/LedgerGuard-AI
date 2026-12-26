@@ -209,6 +209,7 @@ def sync_account_session(session_state: MutableMapping[str, Any]) -> dict[str, A
     curr_user_id = account["user_id"]
     if prev_user_id is not None and prev_user_id != curr_user_id:
         clear_audit_session(session_state)
+        session_state["_close_account_popover"] = True
     session_state["user_id"] = curr_user_id
     session_state["_synced_user_id"] = curr_user_id
     session_state["active_account"] = account
@@ -220,6 +221,7 @@ def sign_out_account(session_state: MutableMapping[str, Any]) -> None:
     was_google = get_google_user() is not None
     session_state.pop("auth_user", None)
     clear_audit_session(session_state)
+    session_state["_close_account_popover"] = True
     session_state["user_id"] = GUEST_ACCOUNT["user_id"]
     session_state["_synced_user_id"] = GUEST_ACCOUNT["user_id"]
     session_state["active_account"] = dict(GUEST_ACCOUNT)

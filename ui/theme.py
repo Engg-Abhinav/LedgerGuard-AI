@@ -197,23 +197,44 @@ div[data-testid="stVerticalBlockBorderWrapper"]:has(.lg-nav-anchor) {
   background: rgba(9, 14, 26, 0.80) !important;
   border: 1px solid rgba(148, 163, 184, 0.20) !important;
   border-radius: 16px !important;
-  padding: 0.42rem 0.72rem !important;
+  padding: 0.36rem 0.56rem !important;
   margin-bottom: 0.85rem !important;
   box-shadow: 0 12px 36px rgba(0, 0, 0, 0.38) !important;
 }
 
 div[data-testid="stVerticalBlockBorderWrapper"]:has(.lg-nav-anchor) div[data-testid="stHorizontalBlock"] {
   align-items: center !important;
-  gap: 0.35rem !important;
+  gap: 0.24rem !important;
 }
 
 div[data-testid="stVerticalBlockBorderWrapper"]:has(.lg-nav-anchor) div[data-testid="stButton"] > button,
 div[data-testid="stVerticalBlockBorderWrapper"]:has(.lg-nav-anchor) div[data-testid="stPopover"] > button {
-  padding: 0.38rem 0.65rem !important;
-  font-size: 0.82rem !important;
-  min-height: 2.2rem !important;
+  padding: 0.36rem 0.52rem !important;
+  font-size: clamp(0.73rem, 0.86vw, 0.87rem) !important;
+  min-height: 2.15rem !important;
   border-radius: 10px !important;
   white-space: nowrap !important;
+  overflow: visible !important;
+  text-overflow: clip !important;
+}
+
+div[data-testid="stVerticalBlockBorderWrapper"]:has(.lg-nav-anchor) .lg-wordmark {
+  font-size: clamp(0.84rem, 1.0vw, 1.02rem) !important;
+}
+
+div[data-testid="stVerticalBlockBorderWrapper"]:has(.lg-nav-anchor) .lg-pill {
+  font-size: clamp(0.67rem, 0.76vw, 0.74rem) !important;
+  padding: 0.22rem 0.52rem !important;
+}
+
+[data-testid="stPopoverBody"] {
+  background: rgba(11, 17, 32, 0.94) !important;
+  border: 1px solid rgba(148, 163, 184, 0.22) !important;
+  border-radius: 14px !important;
+  backdrop-filter: blur(16px) !important;
+  -webkit-backdrop-filter: blur(16px) !important;
+  box-shadow: 0 20px 44px rgba(0, 0, 0, 0.48) !important;
+  min-width: 280px !important;
 }
 
 div[data-testid="stButton"] > button {
@@ -845,12 +866,28 @@ def render_failover_banner(telemetry: dict[str, Any]) -> None:
         st.session_state["toasted_failover_key"] = toast_key
 
 
+def _queue_popover_action(action: str) -> None:
+    """Close the account popover immediately and defer the action until after render."""
+    st.session_state["nav_account_popover"] = False
+    st.session_state["_pending_popover_action"] = action
+
+
 def render_top_navbar(pages_map: dict[str, Any], active_key: str) -> str:
-    """Render the modern glassmorphic top navigation bar with auth-aware workspace popover."""
+    """Render the modern glassmorphic top navigation bar with auto-closing account popover."""
     account = get_active_account(st.session_state)
     is_auth = bool(account.get("is_authenticated"))
     user_id = str(account.get("user_id", "demo_user"))
     st.session_state["user_id"] = user_id
+
+    # Pre-render auto-close guard whenever route, active user, or close flag triggers.
+    if (
+        st.session_state.pop("_close_account_popover", False)
+        or st.session_state.get("_last_nav_page") != active_key
+        or st.session_state.get("_last_nav_user_id") != user_id
+    ):
+        st.session_state["nav_account_popover"] = False
+    st.session_state["_last_nav_page"] = active_key
+    st.session_state["_last_nav_user_id"] = user_id
 
     baselines = get_baselines(user_id)
     storage_label = get_storage_backend_label()
@@ -867,7 +904,8 @@ def render_top_navbar(pages_map: dict[str, Any], active_key: str) -> str:
 
     with st.container(border=True):
         st.markdown('<span class="lg-nav-anchor" style="display:none;"></span>', unsafe_allow_html=True)
-        cols = st.columns([1.9, 0.72, 1.02, 1.08, 0.88, 0.88, 1.18, 1.38])
+        # Proportional widths prevent tab ellipsis across both 1440px and 1024px viewports.
+        cols = st.columns([1.55, 0.80, 1.24, 1.32, 1.04, 1.08, 1.05, 1.18])
 
         with cols[0]:
             st.markdown(
@@ -882,6 +920,7 @@ def render_top_navbar(pages_map: dict[str, Any], active_key: str) -> str:
             with cols[idx]:
                 btn_type = "primary" if key == active_key else "tertiary"
                 if st.button(label, key=f"topnav_{key}", type=btn_type, width="stretch"):
+                    st.session_state["_close_account_popover"] = True
                     st.switch_page(pages_map[key])
 
         with cols[6]:
@@ -894,15 +933,21 @@ def render_top_navbar(pages_map: dict[str, Any], active_key: str) -> str:
         with cols[7]:
             first_name = str(account.get("name", "Guest")).strip().split()[0][:12]
             popover_label = f"● {first_name} · {len(baselines)}" if is_auth else f"Guest · {len(baselines)}"
-            with st.popover(popover_label, width="stretch"):
+            with st.popover(popover_label, key="nav_account_popover", on_change="rerun", width="stretch"):
                 if not is_auth:
                     st.markdown(
                         f'{pill("Guest Demo Sandbox", "amber")} {pill(storage_label, "indigo")}',
                         unsafe_allow_html=True,
                     )
                     st.markdown("<div style='height:0.35rem;'></div>", unsafe_allow_html=True)
-                    if st.button("Sign In / Create Account", type="primary", width="stretch", key="nav_open_auth"):
-                        st.switch_page(pages_map["account"])
+                    st.button(
+                        "Sign In / Create Account",
+                        type="primary",
+                        width="stretch",
+                        key="nav_open_auth",
+                        on_click=_queue_popover_action,
+                        args=("go_account",),
+                    )
 
                     tid = st.session_state.get("thread_id", "")
                     tid_short = f"{tid[:18]}…" if len(tid) > 19 else (tid or "None active")
@@ -920,13 +965,14 @@ def render_top_navbar(pages_map: dict[str, Any], active_key: str) -> str:
                     )
                     if eval_data.get("experiment_url"):
                         st.link_button("Open LangSmith Eval ↗", eval_data["experiment_url"], width="stretch")
-                    if st.button("Reset Demo Memory", key="workspace_reset_memory", type="secondary", width="stretch"):
-                        deleted = reset_user_memory(user_id)
-                        reset_audit_state(clear_file=True)
-                        st.session_state["rag_query"] = ""
-                        st.session_state["rag_hits"] = []
-                        st.toast(f"Cleared {deleted} baseline(s) for Guest Demo.", icon="🧹")
-                        st.rerun()
+                    st.button(
+                        "Reset Demo Memory",
+                        key="workspace_reset_memory",
+                        type="secondary",
+                        width="stretch",
+                        on_click=_queue_popover_action,
+                        args=("reset_vault",),
+                    )
                 else:
                     provider_label = "Google OAuth" if account.get("provider") == "google" else "Email Account"
                     st.markdown(
@@ -940,17 +986,49 @@ def render_top_navbar(pages_map: dict[str, Any], active_key: str) -> str:
                     )
                     st.caption("Private vault locked to your authenticated account.")
                     st.markdown(f"**Stored Baselines:** `{len(baselines)}`")
-                    if st.button("Account & History", type="primary", width="stretch", key="nav_open_account"):
-                        st.switch_page(pages_map["account"])
-                    if st.button("Reset My Vault", key="workspace_reset_private", type="secondary", width="stretch"):
-                        deleted = reset_user_memory(user_id)
-                        reset_audit_state(clear_file=True)
-                        st.toast(f"Cleared {deleted} baseline(s) from your private vault.", icon="🧹")
-                        st.rerun()
-                    if st.button("Sign Out", key="nav_sign_out", type="secondary", width="stretch"):
-                        sign_out_account(st.session_state)
-                        st.toast("Signed out safely.", icon="👋")
-                        st.rerun()
+                    st.button(
+                        "Account & History",
+                        type="primary",
+                        width="stretch",
+                        key="nav_open_account",
+                        on_click=_queue_popover_action,
+                        args=("go_account",),
+                    )
+                    st.button(
+                        "Reset My Vault",
+                        key="workspace_reset_private",
+                        type="secondary",
+                        width="stretch",
+                        on_click=_queue_popover_action,
+                        args=("reset_vault",),
+                    )
+                    st.button(
+                        "Sign Out",
+                        key="nav_sign_out",
+                        type="secondary",
+                        width="stretch",
+                        on_click=_queue_popover_action,
+                        args=("sign_out",),
+                    )
+
+    # Execute queued popover action strictly after the popover closes cleanly.
+    pending = st.session_state.pop("_pending_popover_action", None)
+    if pending == "go_account":
+        st.switch_page(pages_map["account"])
+    elif pending == "reset_vault":
+        deleted = reset_user_memory(user_id)
+        reset_audit_state(clear_file=True)
+        st.session_state["rag_query"] = ""
+        st.session_state["rag_hits"] = []
+        label = "from your private vault" if is_auth else "for Guest Demo"
+        st.toast(f"Cleared {deleted} baseline(s) {label}.", icon="🧹")
+        st.rerun()
+    elif pending == "sign_out":
+        sign_out_account(st.session_state)
+        st.toast("Signed out safely.", icon="👋")
+        if active_key != "home":
+            st.switch_page(pages_map["home"])
+        st.rerun()
 
     return user_id
 

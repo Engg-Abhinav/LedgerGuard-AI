@@ -89,7 +89,8 @@ flowchart LR
 | **LLMs & Failover** | `langchain-google-genai` (`gemini-3.8-flash`) → `langchain-groq` (`openai/gpt-oss-120b`, strict `json_schema`) |
 | **Embeddings & RAG** | `GoogleGenerativeAIEmbeddings` (`gemini-embedding-2-preview`, 768d) + FAISS local cache |
 | **Orchestration & HITL** | `langgraph` + `langgraph-checkpoint-sqlite` (`SqliteSaver`) |
-| **Long-Term Memory** | SQLite (`recurring_baselines`, OS-safe path: `/tmp/ledgerguard/` on Linux, `./.data/` locally) |
+| **Long-Term Memory** | **Neon Serverless Postgres** (`psycopg`) with automatic **Local SQLite** fallback (`recurring_baselines`, `audit_history`, `users`) |
+| **Authentication** | **Zero-Cost Multi-User Auth**: Native Google OIDC (`streamlit[auth]` / `st.login`), salted PBKDF2-SHA256 Email/Password accounts, and zero-friction **Guest Demo Mode** |
 | **Deterministic Engine** | `pandas` + `pydantic` v2 (`extra="forbid"`) |
 | **Observability & Evals** | `langsmith` (`LedgerGuard-AI-Prod` / `LedgerGuard-AI`, `LedgerGuard-AI-Eval-12` dataset) |
 | **Frontend** | `streamlit` 5-page Executive Fintech UI (top navbar, Workspace popover, dynamic `<canvas>` background) |
@@ -153,5 +154,22 @@ Copy-Item .env.example .env
 
 This repository deploys cleanly with zero config changes via `app.py`:
 - **Live URL:** [https://ai-ledgerguard.streamlit.app/](https://ai-ledgerguard.streamlit.app/)
-- **Secrets (TOML):** `GOOGLE_API_KEY`, `GROQ_API_KEY`, `LANGSMITH_TRACING="true"`, `LANGSMITH_API_KEY`, `LANGSMITH_ENDPOINT="https://aws.api.smith.langchain.com"`, `LANGSMITH_PROJECT="LedgerGuard-AI-Prod"`.
-- **Ephemeral SQLite paths:** automatically routes to `/tmp/ledgerguard/` on Linux cloud containers and `./.data/` locally on Windows.
+- **Schema Reference:** [`neon_schema.sql`](neon_schema.sql) *(auto-created on first connection via `CREATE TABLE IF NOT EXISTS`)*
+- **Secrets (TOML):**
+  ```toml
+  GOOGLE_API_KEY = "your_gemini_api_key"
+  GROQ_API_KEY = "your_groq_api_key"
+  LANGSMITH_TRACING = "true"
+  LANGSMITH_API_KEY = "your_langsmith_api_key"
+  LANGSMITH_ENDPOINT = "https://aws.api.smith.langchain.com"
+  LANGSMITH_PROJECT = "LedgerGuard-AI-Prod"
+  DATABASE_URL = "postgresql://user:password@ep-xxx.neon.tech/neondb?sslmode=require"
+
+  [auth]
+  redirect_uri = "https://ai-ledgerguard.streamlit.app/oauth2callback"
+  cookie_secret = "replace-with-32+-byte-random-hex-secret"
+  client_id = "your-google-oauth-client-id.apps.googleusercontent.com"
+  client_secret = "your-google-oauth-client-secret"
+  server_metadata_url = "https://accounts.google.com/.well-known/openid-configuration"
+  ```
+- **Fallback Storage:** When `DATABASE_URL` is omitted (e.g., local runs), storage automatically routes to `./.data/memory.db` (Windows) or `/tmp/ledgerguard/memory.db` (Linux).

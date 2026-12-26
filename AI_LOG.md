@@ -385,3 +385,37 @@ I upgraded the frontend into a full-width, dark-mode **5-Page Executive Fintech 
 
 ### Exact Next Step
 Project release v1.0 is live and published on `origin main`. Optional follow-up: paste `https://ai-ledgerguard.streamlit.app/` and topics (`langgraph`, `langchain`, `rag`, `langsmith`, `streamlit`, `fintech`, `ai-agents`) into GitHub **About → Website**.
+
+---
+
+## [Step 08 — Multi-User Auth (Google OIDC + Email/Password + Guest Demo) & Neon Serverless Postgres]
+
+- **Date:** 2026-12-27
+- **Status:** PASS — Pushed to `origin main` for Streamlit Cloud Production Smoke Test
+
+### What Was Done
+I added zero-cost multi-user authentication and a dual-backend **Neon Serverless Postgres + Local SQLite** storage layer while keeping core LangGraph orchestration, parser, RAG, LLM failover, schemas, and evals completely untouched:
+
+- **Dependencies, Schema & Config:**
+  - `requirements.txt`: Upgraded to `streamlit[auth]>=1.66.0`, added `psycopg[binary]>=3.2.0` and `altair>=5.0.0`.
+  - `neon_schema.sql`: Added Postgres schema reference for `users`, `recurring_baselines`, and `audit_history`.
+  - `.env.example`: Added `DATABASE_URL=""` and commented `[auth]` Google OIDC TOML template.
+  - `src/config.py`: Added `DATABASE_URL` to `SECRET_KEYS` plus `get_database_url()`, `is_postgres_configured()`, and `is_google_oidc_configured()`.
+- **Dual-Backend Storage & Auth Service:**
+  - `src/memory.py`: Short-lived `psycopg` connections for Neon Serverless Postgres (`CREATE TABLE IF NOT EXISTS` auto-bootstrap once per process, strict `WHERE user_id = %s` scoping, automatic SQLite fallback on error). Preserved all 4 original signatures and added `log_audit_run()`, `get_audit_history()`, `get_storage_backend_label()`, `fetch_user_by_email()`, and `insert_user_record()`.
+  - `src/auth.py`: Native Google OIDC (`st.login`/`st.logout`), stdlib salted PBKDF2-SHA256 (`260,000` rounds) + constant-time `hmac.compare_digest` email auth, `GUEST_ACCOUNT`, `sync_account_session()` (wipes in-flight audit state on user switch), and `sign_out_account()`.
+- **Matching Executive Fintech Auth UI:**
+  - `ui/auth.py`: Centered dark-glass `Sign In / Create Account` card (`Continue with Google` + Email tabs + `Continue in Guest Demo Mode →`) and authenticated `Account & Private Vault` profile view with personal audit history.
+  - `ui/theme.py`, `app.py`, `ui/home.py`, `ui/audit_studio.py`, `ui/memory_vault.py`: Auth-aware navbar popover (`Guest · N` vs. locked `● <FirstName> · N` private vault), hidden `"account"` route in `st.navigation`, `log_audit_run()` persistence on completed audits, and **Recent Audit History** table in Memory Vault.
+- **`README.md`:** Documented multi-user auth, Neon Serverless Postgres dual backend, and updated Streamlit Cloud `st.secrets` TOML snippet (`DATABASE_URL` + `[auth]`).
+
+### Verification Results
+- **`py_compile`:** PASS across `app.py`, `src/{config,auth,memory}.py`, and all 7 `ui/*.py` modules.
+- **Auth & Cross-User Isolation Unit Test (temp SQLite DB):** PASS — PBKDF2 64-char hex hash, duplicate signup & wrong password rejected, Alice (`16` baselines, `1` audit run) strictly isolated from Bob (`0` baselines, `0` audit runs), session state wiped on user switch and sign-out.
+- **Parser Regression (`python -m src.parser`):** PASS — `Flagged Items (3 | Total: INR 1747.50)`.
+- **`AppTest` Initial Render:** PASS — zero exceptions, all nav & auth buttons present.
+- **Antigravity Local Browser Verification (`1440×900`):** PASS (6/6) — Guest mode landing, Auth page card, Alice signup & locked navbar pill (`● Alice · 16`), Alice Month 1 (`16` baselines + `1` audit history row), Bob signup showing `0` baselines & `0` audit history rows, and clean sign-out. Zero console errors.
+- **Test User Cleanup:** Deleted `2` test users, `16` baselines, and `1` history row from `.data/memory.db` (`0` remaining).
+
+### Exact Next Step
+Wait ~75–90s for Streamlit Community Cloud to redeploy `main`, then execute live production smoke checks (`Neon Cloud Postgres` badge active, `Continue with Google` enabled, temporary email signup + Neon reload persistence + cleanup) on `https://ai-ledgerguard.streamlit.app/`.

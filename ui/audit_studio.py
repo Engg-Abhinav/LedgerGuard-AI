@@ -12,7 +12,7 @@ from langgraph.types import Command
 
 from src.config import CHECKPOINTS_DB_PATH, SAMPLE_STATEMENTS_DIR
 from src.graph import build_graph, get_sqlite_checkpointer
-from src.memory import reset_user_memory
+from src.memory import log_audit_run, reset_user_memory
 from ui.theme import (
     ELIGIBILITY_META,
     FLAG_META,
@@ -112,6 +112,17 @@ def _render_step_1(user_id: str) -> None:
         else:
             st.session_state["paused_payload"] = None
             st.session_state["final_result"] = result
+            tel_done = result.get("telemetry") or {}
+            stats_done = tel_done.get("summary_stats") or {}
+            log_audit_run(
+                user_id=user_id,
+                statement_name=st.session_state.get("loaded_name") or "uploaded.csv",
+                rows_parsed=int(stats_done.get("total_transactions", len(result.get("raw_transactions") or []))),
+                leaks_found=0,
+                disputable_amount=0.0,
+                drafts_generated=0,
+                active_provider=str(tel_done.get("active_provider", "gemini")),
+            )
         st.session_state["step"] = 2
         st.rerun()
 
@@ -284,7 +295,19 @@ def _render_step_2(user_id: str) -> None:
                     return
             st.session_state["final_result"] = resumed
             st.session_state["paused_payload"] = None
-            st.session_state["active_telemetry"] = resumed.get("telemetry") or tel
+            res_tel = resumed.get("telemetry") or tel
+            st.session_state["active_telemetry"] = res_tel
+            res_stats = res_tel.get("summary_stats") or {}
+            res_drafts = resumed.get("dispute_drafts") or []
+            log_audit_run(
+                user_id=user_id,
+                statement_name=st.session_state.get("loaded_name") or "uploaded.csv",
+                rows_parsed=int(res_stats.get("total_transactions", len(resumed.get("raw_transactions") or []))),
+                leaks_found=len(items),
+                disputable_amount=float(disputable_amt),
+                drafts_generated=len(res_drafts),
+                active_provider=str(res_tel.get("active_provider", "gemini")),
+            )
             st.session_state["step"] = 3
             st.rerun()
     with b2:

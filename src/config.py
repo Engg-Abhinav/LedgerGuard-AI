@@ -18,6 +18,15 @@ SECRET_KEYS = (
     "LANGSMITH_API_KEY",
     "LANGSMITH_ENDPOINT",
     "LANGSMITH_PROJECT",
+    "DATABASE_URL",
+)
+
+GOOGLE_OIDC_KEYS = (
+    "redirect_uri",
+    "cookie_secret",
+    "client_id",
+    "client_secret",
+    "server_metadata_url",
 )
 
 STORAGE_DIR = Path("/tmp/ledgerguard") if platform.system() == "Linux" else Path(".data")
@@ -44,3 +53,35 @@ def load_secrets() -> None:
     except Exception:
         # Pure CLI or local runs without .streamlit/secrets.toml safely ignore this.
         pass
+
+
+def get_database_url() -> str:
+    """Return trimmed DATABASE_URL from env or Streamlit secrets, or empty string."""
+    val = os.getenv("DATABASE_URL", "").strip()
+    if val:
+        return val
+    try:
+        import streamlit as st
+
+        if "DATABASE_URL" in st.secrets:
+            return str(st.secrets["DATABASE_URL"]).strip()
+    except Exception:
+        pass
+    return ""
+
+
+def is_postgres_configured() -> bool:
+    """Return True when DATABASE_URL points to a Postgres / Neon database."""
+    url = get_database_url().lower()
+    return url.startswith("postgres://") or url.startswith("postgresql://")
+
+
+def is_google_oidc_configured() -> bool:
+    """Safely check whether Streamlit [auth] Google OIDC secrets are present."""
+    try:
+        import streamlit as st
+
+        auth_cfg = st.secrets["auth"]
+        return all(bool(str(auth_cfg.get(k, "")).strip()) for k in GOOGLE_OIDC_KEYS)
+    except Exception:
+        return False

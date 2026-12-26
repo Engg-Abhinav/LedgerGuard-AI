@@ -6,10 +6,12 @@ import altair as alt
 import pandas as pd
 import streamlit as st
 
+from src.auth import get_active_account
 from src.config import SAMPLE_STATEMENTS_DIR
-from src.memory import get_baselines, reset_user_memory
+from src.memory import get_audit_history, get_baselines, get_storage_backend_label, reset_user_memory
 from ui.theme import (
     get_page,
+    pill,
     render_kpi_card,
     render_page_header,
     reset_audit_state,
@@ -19,21 +21,32 @@ M1_SAMPLE = SAMPLE_STATEMENTS_DIR / "month_1_baseline.csv"
 
 
 def render() -> None:
+    account = get_active_account(st.session_state)
     user_id = st.session_state["user_id"]
+    storage_label = get_storage_backend_label()
+    if account.get("is_authenticated"):
+        vault_badge = pill(f"Private Vault · {account.get('email', '')}", "emerald")
+        sub = f"Recurring merchant baselines strictly isolated for {account.get('email', user_id)}."
+    else:
+        vault_badge = pill("Guest Demo Sandbox", "amber")
+        sub = "Shared demo sandbox — sign in for an isolated private recurring-bill vault."
+
     render_page_header(
         "Long-Term Memory Vault",
-        f"Cross-session recurring merchant baselines persisted in SQLite for profile '{user_id}'.",
-        eyebrow="SQLite Baseline Recall",
+        sub,
+        eyebrow="Persistent Baseline Recall",
     )
+    st.markdown(f'<div style="margin:-0.35rem 0 0.75rem 0;">{vault_badge} {pill(storage_label, "indigo")}</div>', unsafe_allow_html=True)
 
     baselines = get_baselines(user_id)
+    history = get_audit_history(user_id, limit=10)
     if not baselines:
         with st.container(border=True):
             st.markdown("### No recurring baselines stored yet")
             st.write(
-                f"Profile **`{user_id}`** has an empty memory vault. Run the **Month 1 Baseline** "
-                "statement in Audit Studio to establish normalized merchant averages so silent "
-                "subscription hikes (>10%) and returning zombie charges are caught automatically."
+                f"Your vault currently has **0 recurring merchant baselines** and **{len(history)} audit run(s)**. "
+                "Run the **Month 1 Baseline** statement in Audit Studio to establish normalized merchant averages "
+                "so silent subscription hikes (>10%) and returning zombie charges are caught automatically."
             )
             if st.button("Load Month 1 Baseline in Audit Studio →", type="primary", width="stretch", key="mem_empty_cta"):
                 reset_audit_state(clear_file=False)
@@ -126,9 +139,41 @@ def render() -> None:
         else:
             st.caption("No merchants match your search filter.")
 
+    st.markdown('<div class="lg-divider-label">Recent Audit History</div>', unsafe_allow_html=True)
+    with st.container(border=True):
+        if history:
+            hdf = pd.DataFrame(history)
+            show_cols = [
+                "created_at",
+                "statement_name",
+                "rows_parsed",
+                "leaks_found",
+                "disputable_amount",
+                "drafts_generated",
+                "active_provider",
+            ]
+            st.dataframe(
+                hdf[show_cols].rename(
+                    columns={
+                        "created_at": "Timestamp",
+                        "statement_name": "Statement",
+                        "rows_parsed": "Rows",
+                        "leaks_found": "Leaks",
+                        "disputable_amount": "Disputable (₹)",
+                        "drafts_generated": "Drafts",
+                        "active_provider": "Provider",
+                    }
+                ),
+                width="stretch",
+                hide_index=True,
+            )
+        else:
+            st.caption("No completed audit runs recorded for this profile yet.")
+
     a1, a2 = st.columns(2)
     with a1:
-        if st.button("Reset Demo Memory", type="secondary", width="stretch", key="mem_page_reset"):
+        reset_lbl = "Reset My Vault" if account.get("is_authenticated") else "Reset Demo Memory"
+        if st.button(reset_lbl, type="secondary", width="stretch", key="mem_page_reset"):
             deleted = reset_user_memory(user_id)
             reset_audit_state(clear_file=True)
             st.toast(f"Cleared {deleted} baseline(s) for '{user_id}'.", icon="🧹")

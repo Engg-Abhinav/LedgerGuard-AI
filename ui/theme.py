@@ -10,7 +10,8 @@ from typing import Any
 import streamlit as st
 import streamlit.components.v1 as components
 
-from src.memory import get_baselines, reset_user_memory
+from src.auth import get_active_account, sign_out_account
+from src.memory import get_baselines, get_storage_backend_label, reset_user_memory
 
 EVAL_RESULTS_PATH = Path("evals/eval_results.json")
 
@@ -845,9 +846,14 @@ def render_failover_banner(telemetry: dict[str, Any]) -> None:
 
 
 def render_top_navbar(pages_map: dict[str, Any], active_key: str) -> str:
-    """Render the modern glassmorphic top navigation bar with distributed Workspace popover."""
-    user_id = st.session_state.get("user_id", "demo_user") or "demo_user"
+    """Render the modern glassmorphic top navigation bar with auth-aware workspace popover."""
+    account = get_active_account(st.session_state)
+    is_auth = bool(account.get("is_authenticated"))
+    user_id = str(account.get("user_id", "demo_user"))
+    st.session_state["user_id"] = user_id
+
     baselines = get_baselines(user_id)
+    storage_label = get_storage_backend_label()
     tel = st.session_state.get("active_telemetry") or {}
     eval_data = load_eval_summary()
 
@@ -861,7 +867,7 @@ def render_top_navbar(pages_map: dict[str, Any], active_key: str) -> str:
 
     with st.container(border=True):
         st.markdown('<span class="lg-nav-anchor" style="display:none;"></span>', unsafe_allow_html=True)
-        cols = st.columns([1.9, 0.72, 1.02, 1.08, 0.88, 0.88, 1.18, 1.34])
+        cols = st.columns([1.9, 0.72, 1.02, 1.08, 0.88, 0.88, 1.18, 1.38])
 
         with cols[0]:
             st.markdown(
@@ -886,40 +892,65 @@ def render_top_navbar(pages_map: dict[str, Any], active_key: str) -> str:
             st.markdown(f'<div class="lg-nav-provider">{status_html}</div>', unsafe_allow_html=True)
 
         with cols[7]:
-            with st.popover(f"⚙ Workspace · {len(baselines)}", width="stretch"):
-                new_uid = st.text_input(
-                    "User Profile ID",
-                    value=user_id,
-                    key="workspace_user_id_input",
-                ).strip()
-                user_id = new_uid or "demo_user"
-                if user_id != st.session_state["user_id"]:
-                    st.session_state["user_id"] = user_id
-                    st.rerun()
+            first_name = str(account.get("name", "Guest")).strip().split()[0][:12]
+            popover_label = f"● {first_name} · {len(baselines)}" if is_auth else f"Guest · {len(baselines)}"
+            with st.popover(popover_label, width="stretch"):
+                if not is_auth:
+                    st.markdown(
+                        f'{pill("Guest Demo Sandbox", "amber")} {pill(storage_label, "indigo")}',
+                        unsafe_allow_html=True,
+                    )
+                    st.markdown("<div style='height:0.35rem;'></div>", unsafe_allow_html=True)
+                    if st.button("Sign In / Create Account", type="primary", width="stretch", key="nav_open_auth"):
+                        st.switch_page(pages_map["account"])
 
-                tid = st.session_state.get("thread_id", "")
-                tid_short = f"{tid[:18]}…" if len(tid) > 19 else (tid or "None active")
-                st.markdown(
-                    f"**Stored Baselines:** `{len(baselines)}`  \n"
-                    f"**Active Thread:** `{tid_short}`"
-                )
-                total = eval_data.get("total_cases", 12)
-                acc = eval_data.get("classification_accuracy_pct", 100.0)
-                grd = eval_data.get("citation_groundedness_pct", 100.0)
-                fps = eval_data.get("non_disputable_false_positives", 0)
-                st.info(
-                    f"**Phase 5 Trust:** {total}/{total} Accuracy ({acc:.0f}%) · "
-                    f"{grd:.0f}% Grounded · {fps} FP"
-                )
-                if eval_data.get("experiment_url"):
-                    st.link_button("Open LangSmith Eval ↗", eval_data["experiment_url"], width="stretch")
-                if st.button("Reset Demo Memory", key="workspace_reset_memory", type="secondary", width="stretch"):
-                    deleted = reset_user_memory(user_id)
-                    reset_audit_state(clear_file=True)
-                    st.session_state["rag_query"] = ""
-                    st.session_state["rag_hits"] = []
-                    st.toast(f"Cleared {deleted} baseline(s) for '{user_id}'.", icon="🧹")
-                    st.rerun()
+                    tid = st.session_state.get("thread_id", "")
+                    tid_short = f"{tid[:18]}…" if len(tid) > 19 else (tid or "None active")
+                    st.markdown(
+                        f"**Stored Baselines:** `{len(baselines)}`  \n"
+                        f"**Active Thread:** `{tid_short}`"
+                    )
+                    total = eval_data.get("total_cases", 12)
+                    acc = eval_data.get("classification_accuracy_pct", 100.0)
+                    grd = eval_data.get("citation_groundedness_pct", 100.0)
+                    fps = eval_data.get("non_disputable_false_positives", 0)
+                    st.info(
+                        f"**Phase 5 Trust:** {total}/{total} Accuracy ({acc:.0f}%) · "
+                        f"{grd:.0f}% Grounded · {fps} FP"
+                    )
+                    if eval_data.get("experiment_url"):
+                        st.link_button("Open LangSmith Eval ↗", eval_data["experiment_url"], width="stretch")
+                    if st.button("Reset Demo Memory", key="workspace_reset_memory", type="secondary", width="stretch"):
+                        deleted = reset_user_memory(user_id)
+                        reset_audit_state(clear_file=True)
+                        st.session_state["rag_query"] = ""
+                        st.session_state["rag_hits"] = []
+                        st.toast(f"Cleared {deleted} baseline(s) for Guest Demo.", icon="🧹")
+                        st.rerun()
+                else:
+                    provider_label = "Google OAuth" if account.get("provider") == "google" else "Email Account"
+                    st.markdown(
+                        f"**{html.escape(str(account.get('name', 'Member')))}**  \n"
+                        f"<span style='color:#94A3B8;font-size:0.82rem;'>{html.escape(str(account.get('email', '')))}</span>",
+                        unsafe_allow_html=True,
+                    )
+                    st.markdown(
+                        f'{pill(provider_label, "emerald")} {pill(storage_label, "indigo")}',
+                        unsafe_allow_html=True,
+                    )
+                    st.caption("Private vault locked to your authenticated account.")
+                    st.markdown(f"**Stored Baselines:** `{len(baselines)}`")
+                    if st.button("Account & History", type="primary", width="stretch", key="nav_open_account"):
+                        st.switch_page(pages_map["account"])
+                    if st.button("Reset My Vault", key="workspace_reset_private", type="secondary", width="stretch"):
+                        deleted = reset_user_memory(user_id)
+                        reset_audit_state(clear_file=True)
+                        st.toast(f"Cleared {deleted} baseline(s) from your private vault.", icon="🧹")
+                        st.rerun()
+                    if st.button("Sign Out", key="nav_sign_out", type="secondary", width="stretch"):
+                        sign_out_account(st.session_state)
+                        st.toast("Signed out safely.", icon="👋")
+                        st.rerun()
 
     return user_id
 

@@ -16,6 +16,7 @@ st.set_page_config(
     initial_sidebar_state="collapsed",
 )
 
+from src.auth import sync_account_session
 from ui.theme import (
     init_session_state,
     inject_dynamic_background,
@@ -26,6 +27,7 @@ from ui.theme import (
 )
 
 init_session_state()
+sync_account_session(st.session_state)
 inject_theme()
 inject_dynamic_background()
 
@@ -35,6 +37,7 @@ PAGES = {
     "memory": st.Page("ui/memory_vault.py", title="Memory Vault", icon="🧠"),
     "policies": st.Page("ui/policy_library.py", title="Policy KB", icon="📚"),
     "telemetry": st.Page("ui/telemetry_evals.py", title="Telemetry", icon="📊"),
+    "account": st.Page("ui/auth.py", title="Account", icon="🔐"),
 }
 st.session_state["_pages"] = PAGES
 

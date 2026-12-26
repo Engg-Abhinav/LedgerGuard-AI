@@ -6,6 +6,7 @@ import re
 
 import streamlit as st
 
+from src.auth import get_active_account
 from src.config import POLICIES_DIR, SAMPLE_STATEMENTS_DIR
 from src.memory import get_baselines
 from ui.theme import (
@@ -29,7 +30,21 @@ def _count_policy_clauses() -> tuple[int, int]:
 
 
 def render() -> None:
+    account = get_active_account(st.session_state)
     user_id = st.session_state["user_id"]
+    if account.get("is_authenticated"):
+        greeting = f"Signed in as {account['name']} · Private Vault Active"
+        st.markdown(f'<div style="margin-bottom:0.55rem;">{pill(greeting, "emerald")}</div>', unsafe_allow_html=True)
+    else:
+        g_l, g_r = st.columns([3.8, 1.5])
+        with g_l:
+            st.markdown(
+                f'<div style="padding-top:0.35rem;margin-bottom:0.45rem;">{pill("Guest Demo Mode · Shared Sandbox", "amber")}</div>',
+                unsafe_allow_html=True,
+            )
+        with g_r:
+            if st.button("Sign in for a private vault →", type="tertiary", width="stretch", key="home_signin_link"):
+                st.switch_page(get_page("account"))
 
     pills_html = (
         f'{pill("5-Node LangGraph", "cyan")}'

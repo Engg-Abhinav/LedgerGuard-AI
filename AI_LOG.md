@@ -447,3 +447,31 @@ I fixed the top-right account popover staying open after clicks/auth transitions
 
 ### Exact Next Step
 Wait ~45s for Streamlit Cloud to redeploy `https://ai-ledgerguard.streamlit.app/`, then verify popover auto-close and untruncated navbar tabs at both `1440×900` and `1024×768` live.
+
+---
+
+## [Step 09 — README Showcase Refresh, Live Production Screenshots & Demo Badges]
+
+- **Date:** 2026-12-27
+- **Status:** PASS — Final Production Docs & Gallery Pushed to `origin main`
+
+### What Was Done
+I captured 6 fresh, full-viewport (`1440×900`) production screenshots directly from `https://ai-ledgerguard.streamlit.app/` in **Guest Demo Mode** (creating zero production email accounts), replaced the 5 older local PNGs in `docs/screenshots/`, upgraded `README.md` into a flagship portfolio showcase, and verified live Guest sandbox cleanup:
+
+- **`docs/screenshots/` (6 fresh live production PNGs, all valid PNG headers & >160 KB):**
+  - `01_home_dashboard.png` (`212,754` bytes / `207.8 KB`) — Live Home dashboard with clean top navbar, Guest Demo pill, hero, KPIs, and 5-node pipeline.
+  - `02_auth_vault_signin.png` (`169,632` bytes / `165.7 KB`) — Live `/auth` card with `Neon Cloud Postgres` pill, enabled `Continue with Google` OIDC button, Email tabs, and closed navbar popover.
+  - `03_audit_hitl_gate.png` (`232,429` bytes / `227.0 KB`) — Live paused Month 2 HITL Approval Gate (`19` parsed, `4` leaks flagged, `₹2,372.50` total / `₹1,470.00` disputable, `BFS-1.2`, `BFS-1.1`).
+  - `04_dispute_drafts.png` (`168,415` bytes / `164.5 KB`) — Live resumed Step 3 dispute drafts (`2` formal `RBI-3.1` email drafts, `₹1,470.00` total disputed, copyable & `.txt` export).
+  - `05_memory_vault_history.png` (`178,026` bytes / `173.9 KB`) — Live Memory Vault Altair horizontal bar chart + **Recent Audit History** table showing both `month_1_baseline.csv` (`gemini`) and `month_2_anomalies.csv` (`groq` failover).
+  - `06_telemetry_and_evals.png` (`170,265` bytes / `166.3 KB`) — Live Telemetry & Phase 5 eval dashboard (`100%` groundedness, `100%` accuracy, `0` false positives, `19,054` exact leaf tokens, `st.pills` filters).
+- **`README.md`:** Added full Shields.io badge strip (`Live App`, `Python 3.12`, `LangGraph HITL`, `Gemini 3.8 + Groq Failover`, `Neon Postgres`, `Google OIDC + Email Auth`, `LangSmith Eval 100% (12/12)`, `Streamlit Cloud`), 30-second Guest Demo + Private Cloud Vault guide, complete Tech Stack table, refreshed 6-screenshot Live Product Walkthrough gallery, updated project tree (including `src/auth.py`, `ui/auth.py`, `neon_schema.sql`), preserved Phase 5 metrics (`$0.00` actual spend), and Streamlit Cloud Secrets snippet with `DATABASE_URL` above `[auth]`.
+
+### Verification Results
+- **Live Failover Observed During Capture:** Month 1 ran on `gemini-3.8-flash`; Month 2 automatically failed over to `openai/gpt-oss-120b` (Groq) on a real Gemini `504 DEADLINE_EXCEEDED`, demonstrating end-to-end production resilience.
+- **Live Guest Cleanup:** Clicked `Reset Demo Memory` in the top-right popover — confirmed toast `Cleared 16 baseline(s) for Guest Demo.`, navbar badge reset to `Guest · 0`, and popover closed cleanly.
+- **Screenshot & Link Validation:** Confirmed exactly 6 valid PNG files in `docs/screenshots/`, zero stale/unreferenced PNGs, and every `README.md` image link resolves cleanly to an existing file on disk.
+- **Hard Boundary Check:** Zero edits to `app.py`, `src/*`, `ui/*`, `evals/*`, `requirements.txt`, or `neon_schema.sql`.
+
+### Exact Next Step
+Production release v2.0 (Multi-User Auth + Neon Postgres + Executive Fintech UI + Live README Showcase) is complete and published on `origin main`. Optional: remove `prod.smoke@ledgerguard.test` in Neon SQL Editor and add repo topics/website URL under GitHub **About**.

@@ -1,20 +1,32 @@
 # LedgerGuard AI
 
-[![Live Demo](https://img.shields.io/badge/Live%20Demo-ai--ledgerguard.streamlit.app-0EA5E9?style=for-the-badge&logo=streamlit&logoColor=white)](https://ai-ledgerguard.streamlit.app/)
+[![Live App](https://img.shields.io/badge/Live%20App-ai--ledgerguard.streamlit.app-0EA5E9?style=for-the-badge&logo=streamlit&logoColor=white)](https://ai-ledgerguard.streamlit.app/)
 [![Python 3.12](https://img.shields.io/badge/Python-3.12-3776AB?style=for-the-badge&logo=python&logoColor=white)](https://www.python.org/)
-[![LangGraph 1.2+](https://img.shields.io/badge/LangGraph-1.2%2B-6366F1?style=for-the-badge)](https://langchain-ai.github.io/langgraph/)
-[![FAISS 768d RAG](https://img.shields.io/badge/FAISS-768d%20RAG-10B981?style=for-the-badge)](https://github.com/facebookresearch/faiss)
-[![LangSmith Evals](https://img.shields.io/badge/LangSmith%20Evals-12%2F12%20(100%25)-22C55E?style=for-the-badge)](https://aws.smith.langchain.com/o/352a12ca-9d8e-4900-b7c9-18bd64eba006/projects/p/c32d5719-f939-40db-a9d2-43befc1ad0b6)
-[![Citation Groundedness](https://img.shields.io/badge/Citation%20Groundedness-100%25-38BDF8?style=for-the-badge)](evals/eval_results.json)
+[![LangGraph HITL](https://img.shields.io/badge/LangGraph-HITL%205--Node-6366F1?style=for-the-badge)](https://langchain-ai.github.io/langgraph/)
+[![Gemini 3.8 + Groq Failover](https://img.shields.io/badge/LLM-Gemini%203.8%20%2B%20Groq%20Failover-F59E0B?style=for-the-badge)](src/llm_client.py)
+[![Neon Postgres](https://img.shields.io/badge/Storage-Neon%20Postgres-10B981?style=for-the-badge&logo=postgresql&logoColor=white)](neon_schema.sql)
+[![Google OIDC + Email Auth](https://img.shields.io/badge/Auth-Google%20OIDC%20%2B%20Email-38BDF8?style=for-the-badge)](src/auth.py)
+[![LangSmith Eval](https://img.shields.io/badge/LangSmith%20Eval-100%25%20(12%2F12)-22C55E?style=for-the-badge)](https://aws.smith.langchain.com/o/352a12ca-9d8e-4900-b7c9-18bd64eba006/projects/p/c32d5719-f939-40db-a9d2-43befc1ad0b6)
+[![Streamlit Cloud](https://img.shields.io/badge/Deployed-Streamlit%20Cloud-FF4B4B?style=for-the-badge&logo=streamlit&logoColor=white)](https://ai-ledgerguard.streamlit.app/)
 
-**Autonomous Bank Statement Leak & Fee-Dispute Agent** built with **LangGraph, LangChain, FAISS Policy RAG, SQLite Long-Term Memory, LangSmith, Pydantic v2, and Streamlit**.
-
-> ### 🚀 Live Demo — Try It in 30 Seconds
-> **Open:** **[https://ai-ledgerguard.streamlit.app/](https://ai-ledgerguard.streamlit.app/)**
+> **Live Demo URL:** **[https://ai-ledgerguard.streamlit.app/](https://ai-ledgerguard.streamlit.app/)**
 >
-> 1. Click **Load Month 1 Baseline** → **Run Statement Audit** *(saves 16 clean recurring baselines in SQLite)*.
-> 2. Click **Load Month 2 Anomaly Statement** → **Run Statement Audit** *(pauses at LangGraph `interrupt()` with 4 flagged anomalies, including the silent `+25.25%` `CLOUDSTORAGE` hike)*.
-> 3. **Approve / Edit / Reject** items → **Resume & Draft Approved Disputes** *(generates clause-cited `RBI-3.1` email drafts ready to copy or download as `.txt`)*.
+> **Autonomous Bank Statement Leak & Fee-Dispute Agent** combining deterministic Pandas accounting math, policy-grounded 768d FAISS RAG, cross-session **Neon Serverless Postgres** memory, multi-user **Google OIDC + Email/Password** auth, persistent LangGraph `interrupt()` approvals, automatic Gemini → Groq failover, and LangSmith observability.
+
+---
+
+## Try It Live in 30 Seconds
+
+### Zero-Friction Guest Demo Mode
+No sign-up required — open **[https://ai-ledgerguard.streamlit.app/](https://ai-ledgerguard.streamlit.app/)**:
+1. Click **Launch Audit Studio →**, then **Load Month 1 Baseline** → **Run Statement Audit** *(saves 16 clean recurring baselines in Neon Postgres)*.
+2. Click **Load Month 2 & Test Memory →** → **Run Statement Audit** *(pauses safely at LangGraph `interrupt()` with 4 caught leaks totaling `₹2,372.50`, including the silent `+25.25%` `CLOUDSTORAGE` hike `₹499 → ₹625`)*.
+3. **Approve / Edit / Reject** items at the HITL gate → **Resume & Draft Approved Disputes** *(generates clause-cited `RBI-3.1` email drafts ready to copy or download as `.txt`)*.
+
+### Private Cloud Vault (Optional)
+Click the top-right **`Guest · N`** pill → **Sign In / Create Account** to unlock an isolated, persistent **Neon Cloud Postgres** recurring-bill vault and personal audit history using:
+- **Google OAuth (`st.login`)** — native Streamlit OIDC sign-in.
+- **Email & Password** — salted PBKDF2-SHA256 (`260,000` rounds) with constant-time verification.
 
 ---
 
@@ -22,57 +34,53 @@
 
 Most individuals lose money silently to duplicate payment-gateway retries, unnotified subscription price hikes, returning "zombie" charges, and waivable bank penalties (minimum balance fees, erroneous forex/DCC markups). Standard LLM chatbots hallucinate arithmetic, forget prior months, fabricate refund rules, and act without approval.
 
-**LedgerGuard AI** pairs deterministic financial math with policy-grounded agentic orchestration:
-1. **Deterministic Pandas Parsing:** 100% of CSV parsing, merchant normalization, 48-hour duplicate detection, and percentage-hike math runs in Pandas — zero LLM arithmetic.
-2. **Cross-Session SQLite Long-Term Memory:** Tracks monthly normalized recurring baselines per user to catch silent `>10%` subscription hikes and dormant zombie charges.
-3. **Policy-Grounded FAISS RAG:** Indexes bank fee schedules and RBI guidelines with `gemini-embedding-2-preview` (`768d`) so every eligibility verdict cites a verbatim policy clause and source document.
-4. **Human-in-the-Loop (`interrupt()`):** Pauses cleanly via persistent `SqliteSaver` checkpoints before drafting any dispute email, requiring explicit **Approve / Edit / Reject** decisions.
-5. **Resilience & Observability:** End-to-end LangSmith tracing (`LedgerGuard-AI-Prod`), automatic **Gemini → Groq** failover (`429`/`503`/`504`/`404`/timeout), strict `max_retries=1` RAG rewrite cap, and a 12-case offline evaluation suite.
+**LedgerGuard AI** solves all four failure modes:
+1. **Deterministic Pandas Math:** 100% of CSV parsing, merchant normalization, 48-hour duplicate detection, and percentage-hike arithmetic runs in Pandas — zero LLM math.
+2. **Cross-Session Long-Term Memory:** Persists normalized recurring baselines and audit history per user in **Neon Serverless Postgres** (with automatic local SQLite fallback) to catch silent `>10%` subscription hikes and dormant zombie charges.
+3. **Policy-Grounded FAISS RAG:** Indexes 10 bank/RBI policy clauses across 3 Markdown schedules using `gemini-embedding-2-preview` (`768d`) so every eligibility verdict cites a verbatim clause and source document.
+4. **Human-in-the-Loop (`interrupt()`):** Pauses via persistent `SqliteSaver` checkpoints before drafting any dispute email, requiring explicit **Approve / Edit / Reject** decisions.
+5. **Production Resilience & Observability:** End-to-end LangSmith tracing (`LedgerGuard-AI-Prod`), automatic **Gemini → Groq** failover (`429`/`503`/`504`/`404`/timeout) with live UI alerts, strict `max_retries = 1` RAG rewrite cap, and a 12-case offline eval suite.
 
 ---
 
-## Interface Showcase
+## Live Product Walkthrough
 
-Built as a full-width, dark-mode **5-Page Executive Fintech Interface** featuring a glassmorphic top navigation bar, floating `⚙ Workspace` popover, and a dual-layer animated aurora + cursor-interactive HTML5 `<canvas>` constellation background.
+*All 6 screenshots captured directly from production at [https://ai-ledgerguard.streamlit.app/](https://ai-ledgerguard.streamlit.app/) (`1440×900`).*
 
 ### 1. Home — Executive Command Center
-*Glassmorphic top navbar, live interactive constellation background, hero banner, real-time KPI cards, and 5-node pipeline overview.*
-![Home Command Center](docs/screenshots/01_home_command_center.png)
+*Responsive top navbar (`Home`, `Audit Studio`, `Memory Vault`, `Policy KB`, `Telemetry`), live provider pill, Guest Demo badge, interactive constellation background, workspace KPIs, and 5-node pipeline overview.*
+![Live Home Dashboard](docs/screenshots/01_home_dashboard.png)
 
-### 2. Audit Studio — Human-in-the-Loop Approval Gate (`interrupt()`)
-*Month 2 audit paused safely at `SqliteSaver` with 4 flagged anomalies, cited policy clauses, verbatim quotes, and Approve / Edit / Reject controls.*
-![Audit Studio HITL Approval Gate](docs/screenshots/02_audit_hitl_gate.png)
+### 2. Private Audit Vault — Google OIDC & Email Authentication
+*Centered dark-glass `/auth` card displaying the active `Neon Cloud Postgres` pill, enabled `Continue with Google` OIDC button, `Sign In` / `Create Account` email tabs, and zero-friction Guest Demo continuation.*
+![Live Auth Sign-In Vault](docs/screenshots/02_auth_vault_signin.png)
 
-### 3. Memory Vault — SQLite Recurring Baselines
-*Cross-session merchant tracking with search filtering, baseline KPI cards, and sorted Altair spending breakdown.*
-![Memory Vault](docs/screenshots/03_memory_vault.png)
+### 3. Audit Studio — Human-in-the-Loop Approval Gate (`interrupt()`)
+*Month 2 audit paused safely at LangGraph `interrupt()` showing `19` parsed transactions, `4` flagged leaks (`₹2,372.50` total / `₹1,470.00` disputable), clause citations (`BFS-1.2`, `BFS-1.1`), verbatim quote expanders, and Approve/Edit controls.*
+![Live Audit HITL Approval Gate](docs/screenshots/03_audit_hitl_gate.png)
 
-### 4. Policy KB — Live 768d FAISS RAG Search
-*Interactive policy explorer with preset chips returning ranked clause matches, source metadata, and L2 similarity scores.*
-![Policy Knowledge Base RAG Search](docs/screenshots/04_policy_rag_search.png)
+### 4. Dispute Drafts — Clause-Cited `RBI-3.1` Email Generation
+*After resuming with `Command(resume=decisions)`, Step 3 drafts formal dispute emails strictly for approved items (`2` drafts, `₹1,470.00` total disputed) with copyable Markdown bodies and `.txt` export.*
+![Live Dispute Drafts](docs/screenshots/04_dispute_drafts.png)
 
-### 5. Telemetry & Evals — LangSmith Observability & Benchmarks
-*Live session provider/latency telemetry alongside the verified 12/12 Phase 5 evaluation benchmark with `st.pills` filters.*
-![Telemetry & Evals Dashboard](docs/screenshots/05_telemetry_evals.png)
+### 5. Memory Vault — Neon Cloud Postgres Baselines & Audit History
+*Unclipped Altair horizontal bar chart of top recurring merchants paired with the live **Recent Audit History** table capturing both `month_1_baseline.csv` (`gemini`) and `month_2_anomalies.csv` (`groq` failover).*
+![Live Memory Vault and Audit History](docs/screenshots/05_memory_vault_history.png)
+
+### 6. Telemetry & Evals — LangSmith Phase 5 Benchmarks
+*Live session observability alongside the verified 12-case LangSmith offline eval dashboard (`100%` groundedness, `100%` accuracy, `0` false positives, `19,054` exact leaf tokens, and unclipped `st.pills` filters).*
+![Live Telemetry and Evals Dashboard](docs/screenshots/06_telemetry_and_evals.png)
 
 ---
 
-## 5-Page Application Architecture
-
-| Page | Purpose |
-| :--- | :--- |
-| **Home** | Command center with live workspace KPIs, 5-node pipeline flow, and 30-second guided demo launch. |
-| **Audit Studio** | 3-step interactive wizard (`Upload & Preview` → `HITL Approval Gate` → `Dispute Drafts & .txt Export`). |
-| **Memory Vault** | Live SQLite recurring baselines table, merchant search, Altair horizontal bar chart, and reset controls. |
-| **Policy KB** | Tabbed bank/RBI policy viewer + interactive live 768d FAISS semantic retrieval playground. |
-| **Telemetry & Evals** | Provider/failover telemetry, per-node latency chart, and filterable 12-case LangSmith eval dashboard. |
+## Architecture & Tech Stack
 
 ### 5-Node LangGraph Orchestration
 
 ```mermaid
 flowchart LR
-    A["1. parse_and_detect<br/>(Deterministic Pandas)"] --> B["2. compare_long_term_memory<br/>(Read-Only SQLite Recall)"]
-    B --> C["3. rag_policy_audit<br/>(FAISS RAG + Pydantic v2)"]
+    A["1. parse_and_detect<br/>(Deterministic Pandas)"] --> B["2. compare_long_term_memory<br/>(Read-Only Postgres / SQLite Recall)"]
+    B --> C["3. rag_policy_audit<br/>(FAISS 768d RAG + Pydantic v2)"]
     C -- "low confidence &<br/>retry_count < 1" --> C
     C --> D["4. human_approval_gate<br/>(Pure interrupt + SqliteSaver)"]
     D -- "Command(resume=decisions)<br/>approve / edit" --> E["5. draft_and_persist<br/>(RBI-3.1 Drafts + Memory Update)"]
@@ -80,24 +88,19 @@ flowchart LR
     E --> F
 ```
 
----
-
-## Tech Stack
+### Complete Tech Stack
 
 | Layer | Technology |
 | :--- | :--- |
-| **LLMs & Failover** | `langchain-google-genai` (`gemini-3.8-flash`) → `langchain-groq` (`openai/gpt-oss-120b`, strict `json_schema`) |
-| **Embeddings & RAG** | `GoogleGenerativeAIEmbeddings` (`gemini-embedding-2-preview`, 768d) + FAISS local cache |
-| **Orchestration & HITL** | `langgraph` + `langgraph-checkpoint-sqlite` (`SqliteSaver`) |
-| **Long-Term Memory** | **Neon Serverless Postgres** (`psycopg`) with automatic **Local SQLite** fallback (`recurring_baselines`, `audit_history`, `users`) |
-| **Authentication** | **Zero-Cost Multi-User Auth**: Native Google OIDC (`streamlit[auth]` / `st.login`), salted PBKDF2-SHA256 Email/Password accounts, and zero-friction **Guest Demo Mode** |
-| **Deterministic Engine** | `pandas` + `pydantic` v2 (`extra="forbid"`) |
-| **Observability & Evals** | `langsmith` (`LedgerGuard-AI-Prod` / `LedgerGuard-AI`, `LedgerGuard-AI-Eval-12` dataset) |
-| **Frontend** | `streamlit` 5-page Executive Fintech UI (top navbar, Workspace popover, dynamic `<canvas>` background) |
+| **Orchestration & HITL** | **LangGraph** 5-node graph + `SqliteSaver` (`interrupt()` / `Command(resume=...)`) |
+| **LLM & Auto-Failover** | `gemini-3.8-flash` → Groq (`openai/gpt-oss-120b`, strict `json_schema`) with live UI warning + toast alerts |
+| **Policy RAG** | **FAISS** + `gemini-embedding-2-preview` (`768d`, 10 clauses across 3 bank/RBI policy docs, `max_retries = 1`) |
+| **Deterministic Math** | Pure **Pandas** parser (`src/parser.py`) + **Pydantic v2** structured outputs (`extra="forbid"`) |
+| **Multi-User Auth (\$0)** | Native Streamlit **Google OIDC** (`streamlit[auth]`), salted **PBKDF2-SHA256** Email/Password (`src/auth.py`), and **Guest Demo** sandbox |
+| **Isolated Cloud Storage (\$0)** | Dual-backend **Neon Serverless Postgres** (`psycopg[binary]`, auto-wake with zero 7-day pause, `users` / `recurring_baselines` / `audit_history`) + automatic **Local SQLite** fallback |
+| **UI & Observability** | 5-page dark glassmorphic **Executive Fintech UI** (responsive top navbar, auto-closing account popover, dynamic `<canvas>` background) + **LangSmith** tracing & 12-case eval suite |
 
----
-
-## Non-Negotiable Engineering Rules
+### Non-Negotiable Engineering Rules
 
 1. **Deterministic Math Only:** Pandas handles all arithmetic, parsing, merchant normalization, and duplicate detection.
 2. **Strict Pydantic v2 Contracts:** Every LLM call uses `.with_structured_output(Schema)`.
@@ -107,7 +110,7 @@ flowchart LR
 
 ---
 
-## Verified Phase 5 Offline Evaluation Metrics
+## Verified Phase 5 Evaluation Metrics
 
 Measured via LangSmith SDK (`evals/run_eval.py`, experiment `ledgerguard-p5-60890f7f`, saved in [`evals/eval_results.json`](evals/eval_results.json)):
 
@@ -120,9 +123,48 @@ Measured via LangSmith SDK (`evals/run_eval.py`, experiment `ledgerguard-p5-6089
 | **p50 / p95 Latency** | **7,474.6 ms / 19,158.6 ms** | Bounded single-pass + 1 retry |
 | **Active Provider / Failover** | **Groq** (`failover_triggered=True`) | Seamless fallback on Gemini `503` spike |
 | **Token Usage (12 cases)** | **19,054** (11,908 prompt / 7,146 comp) | Exact leaf LLM spans via SmithDB `runs.query` |
+| **Actual Spend** | **\$0.00** | Free tiers (Gemini / Groq / Neon / Streamlit Cloud) |
 
 - **LangSmith Experiment:** [View Run in LangSmith](https://aws.smith.langchain.com/o/352a12ca-9d8e-4900-b7c9-18bd64eba006/projects/p/c32d5719-f939-40db-a9d2-43befc1ad0b6)
 - **Dataset Comparison:** [Compare `LedgerGuard-AI-Eval-12`](https://aws.smith.langchain.com/o/352a12ca-9d8e-4900-b7c9-18bd64eba006/datasets/e9989805-dbc1-4604-a448-5a747d211fea/compare?selectedSessions=c32d5719-f939-40db-a9d2-43befc1ad0b6)
+
+---
+
+## Project Structure
+
+```text
+LedgerGuard-AI/
+├── app.py                        # Single Streamlit entrypoint & hidden multi-page router
+├── requirements.txt              # Cross-platform deps (streamlit[auth], psycopg[binary], altair)
+├── neon_schema.sql               # Neon Postgres reference DDL (auto-created on connect)
+├── .streamlit/config.toml        # Dark Executive Fintech theme config
+├── .env.example                  # Safe secrets & Google OIDC template
+├── data/
+│   ├── policies/                 # 3 Markdown policy docs (10 indexed clauses)
+│   └── sample_statements/        # month_1_baseline.csv & month_2_anomalies.csv
+├── docs/screenshots/             # 6 live production screenshots (1440x900)
+├── src/
+│   ├── config.py                 # Dual secret loader (.env + st.secrets) & OS-safe paths
+│   ├── schemas.py                # Pydantic v2 models & AuditState TypedDict
+│   ├── llm_client.py             # Gemini -> Groq automatic failover wrapper
+│   ├── parser.py                 # Deterministic Pandas parser & leak detector
+│   ├── memory.py                 # Dual Neon Postgres + SQLite baselines & audit history
+│   ├── auth.py                   # Google OIDC, PBKDF2 email auth & Guest Demo isolation
+│   ├── rag.py                    # Section-aware chunking & 768d FAISS cache
+│   └── graph.py                  # 5-node LangGraph workflow + SqliteSaver HITL
+├── ui/
+│   ├── theme.py                  # Aurora CSS, interactive canvas, top navbar & popover
+│   ├── home.py                   # Executive Command Center
+│   ├── auth.py                   # Sign In / Create Account / Profile & History
+│   ├── audit_studio.py           # 3-step HITL statement wizard
+│   ├── memory_vault.py           # Recurring baselines, Altair chart & audit history
+│   ├── policy_library.py         # Tabbed policy viewer & live FAISS RAG search
+│   └── telemetry_evals.py        # Session telemetry & 12-case eval dashboard
+└── evals/
+    ├── test_cases.json           # 12 ground-truth policy/dispute scenarios
+    ├── run_eval.py               # LangSmith SDK offline evaluator (SmithDB runs.query)
+    └── eval_results.json         # Verified Phase 5 aggregate metrics artifact
+```
 
 ---
 
@@ -136,12 +178,13 @@ uv venv --python 3.12 --seed .venv
 # 2. Configure local environment secrets
 Copy-Item .env.example .env
 # Fill in GOOGLE_API_KEY, GROQ_API_KEY, LANGSMITH_API_KEY, LANGSMITH_ENDPOINT, LANGSMITH_PROJECT
+# Optional: set DATABASE_URL to connect Neon Postgres locally (falls back to ./.data/memory.db)
 
 # 3. Launch the multi-page Executive Fintech UI
 .venv\Scripts\streamlit run app.py
 ```
 
-### Running CLI Verification & Evaluations
+### Running CLI Checks & Offline Evals
 
 ```powershell
 .venv\Scripts\python.exe -m src.parser
@@ -152,10 +195,10 @@ Copy-Item .env.example .env
 
 ## Streamlit Community Cloud Deployment
 
-This repository deploys cleanly with zero config changes via `app.py`:
+Deploys cleanly with zero config changes via `app.py`:
 - **Live URL:** [https://ai-ledgerguard.streamlit.app/](https://ai-ledgerguard.streamlit.app/)
 - **Schema Reference:** [`neon_schema.sql`](neon_schema.sql) *(auto-created on first connection via `CREATE TABLE IF NOT EXISTS`)*
-- **Secrets (TOML):**
+- **Secrets (TOML — keep `DATABASE_URL` above `[auth]`):**
   ```toml
   GOOGLE_API_KEY = "your_gemini_api_key"
   GROQ_API_KEY = "your_groq_api_key"
@@ -172,4 +215,4 @@ This repository deploys cleanly with zero config changes via `app.py`:
   client_secret = "your-google-oauth-client-secret"
   server_metadata_url = "https://accounts.google.com/.well-known/openid-configuration"
   ```
-- **Fallback Storage:** When `DATABASE_URL` is omitted (e.g., local runs), storage automatically routes to `./.data/memory.db` (Windows) or `/tmp/ledgerguard/memory.db` (Linux).
+- **Fallback Storage:** When `DATABASE_URL` is omitted (e.g., local dev), persistence automatically routes to `./.data/memory.db` (Windows) or `/tmp/ledgerguard/memory.db` (Linux).
